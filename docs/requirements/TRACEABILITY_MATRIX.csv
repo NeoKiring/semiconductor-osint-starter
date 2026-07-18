@@ -1,0 +1,45 @@
+requirement_id,requirement_type,title,priority,milestone,related_use_cases,verification,risk_tier_impact,r2_trigger,source_document
+FR-SRC-001,functional,Register a candidate source,P0,M2,UC-SRC-001,schemas/source.schema.json validation; scripts/policy_check.py,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
+FR-SRC-002,functional,Record an AI source-qualification decision,P0,M2,UC-SRC-001,docs/compliance/SOURCE_APPROVAL_POLICY.md rule check; scripts/policy_check.py,R0/R1,Yes,FUNCTIONAL_REQUIREMENTS.md
+FR-SRC-003,functional,Deny use of a suspended or terms-prohibited source,P0,M2,UC-SRC-001,scripts/policy_check.py; ingestion pre-check test,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
+FR-ING-001,functional,Import a document into the immutable Raw Vault,P0,M2,UC-ING-001,schemas/document.schema.json validation; hash recomputation test,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
+FR-ING-002,functional,Compute and record a content hash for every document,P0,M2,UC-ING-001,Hash recomputation against Raw Vault content; scripts/verify.py,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
+FR-ING-003,functional,Prevent duplicate or overwritten Raw Vault content,P0,M2,UC-ING-001,Duplicate-import test; scripts/orchestration_check.py,R0/R1,Yes,FUNCTIONAL_REQUIREMENTS.md
+FR-EVD-001,functional,Extract Evidence with a document locator,P0,M3,UC-EVD-001,schemas/evidence.schema.json validation; fixtures/ extraction tests,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
+FR-EVD-002,functional,Record verification status and method on every Evidence record,P0,M3,UC-EVD-001,schemas/evidence.schema.json conditional validation; tests/test_schemas.py,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
+FR-EVD-003,functional,Require human review evidence for human_verified status,P0,M3,UC-EVD-001,schemas/evidence.schema.json allOf/if/then conditional; unit test,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
+FR-CLM-001,functional,Create a Claim referencing Evidence,P0,M4,UC-CLM-001,schemas/claim.schema.json validation; referential-integrity test,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
+FR-CLM-002,functional,Enforce minimum Evidence for supported Claim status,P0,M4,UC-CLM-001,schemas/claim.schema.json conditional validation; tests/test_schemas.py,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
+FR-CLM-003,functional,Classify Claim type from the fixed taxonomy,P0,M4,UC-CLM-001,schemas/claim.schema.json enum validation,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
+FR-NRM-001,functional,Normalize unit currency date and fiscal-period values deterministically,P0,M3,UC-NRM-001,Golden-fixture regression test (fixtures/golden),R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
+FR-NRM-002,functional,Preserve raw_text alongside every normalized value,P0,M3,UC-NRM-001,Immutability test asserting raw_text equality before/after normalization,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
+FR-SIG-001,functional,Define a Signal with a falsifiable causal hypothesis,P1,M7,UC-SIG-001,schemas/signal.schema.json minItems validation,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
+FR-SIG-002,functional,Gate Signal lifecycle promotion behind quality gates,P1,M7,UC-SIG-001,Lifecycle-transition test; independent review verdict record,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
+FR-SIG-003,functional,Prohibit automated trading use of any Signal,P0,M7,UC-SIG-001,scripts/policy_check.py; architecture review against NON_GOALS.md,Denied,No,FUNCTIONAL_REQUIREMENTS.md
+FR-HYP-001,functional,Track a dated falsifiable Investment Hypothesis,P1,M7,UC-HYP-001,schemas/hypothesis.schema.json minItems validation,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
+FR-HYP-002,functional,Link Hypothesis to supporting and contradicting Signals,P1,M7,UC-HYP-001,Referential-integrity test,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
+FR-HYP-003,functional,Update Hypothesis status on invalidation,P1,M7,UC-HYP-001,Status-transition test against invalidation_conditions,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
+FR-RPT-001,functional,Generate a report in a supported local format,P1,M9,UC-RPT-001,Report-rendering test per format; scripts/verify.py,R0/R1,Yes,FUNCTIONAL_REQUIREMENTS.md
+FR-RPT-002,functional,Trace every material report statement to Evidence,P0,M9,UC-RPT-001,Traceability check against the Evidence ledger,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
+FR-GOV-001,functional,Create a Task Contract with a valid risk classification,P0,M1,UC-GOV-001,scripts/orchestration_check.py; parallel_orchestrator.py validate,Varies by risk_factors,Yes,FUNCTIONAL_REQUIREMENTS.md
+FR-GOV-002,functional,Authorize R0/R1 tasks without human approval,P0,M1,UC-GOV-001,parallel_orchestrator.py validate; AUTONOMY_POLICY.md conformance test,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
+FR-GOV-003,functional,Escalate R2 conditions to a narrow human exception,P0,M1,UC-GOV-001,scripts/policy_check.py; HUMAN_INTERVENTION_MATRIX.md conformance,R2,Yes,FUNCTIONAL_REQUIREMENTS.md
+FR-GOV-004,functional,Enforce non-overlapping writable paths within a Wave,P0,M1,UC-PAR-001,parallel_orchestrator.py waves; scripts/orchestration_check.py,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
+FR-REV-001,functional,Produce an independent review verdict from a different provider/model,P0,M1,UC-REV-001,schemas/review-result.schema.json validation; reviewer-profile check,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
+FR-REV-002,functional,Block integration on any blocking finding,P0,M1,UC-REV-001,parallel_orchestrator.py status; integration pre-check,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
+FR-INT-001,functional,Serialize merges through a single Integration Queue,P0,M1,UC-INT-001,parallel_orchestrator.py status; merge-order audit,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
+FR-INT-002,functional,Re-run deterministic verification on every merge,P0,M1,UC-INT-001,scripts/verify.py exit code; CI/local log,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
+NFR-IMM-001,non_functional,Raw Vault content is immutable,P0,M0-M12,UC-ING-001,SECURITY_BOUNDARY.md denied-actions check; Raw Vault write-path test,R0/R1,Yes,NON_FUNCTIONAL_REQUIREMENTS.md
+NFR-PIT-001,non_functional,Point-in-time integrity is maintained,P0,M0-M12,"UC-EVD-001,UC-NRM-001,UC-SIG-001",PIT regression test against frozen fixture snapshot,R0/R1,No,NON_FUNCTIONAL_REQUIREMENTS.md
+NFR-DET-001,non_functional,Numeric processing is deterministic and reproducible,P0,M0-M12,UC-NRM-001,Golden-fixture regression test; repeated-run diff in scripts/verify.py,R0/R1,No,NON_FUNCTIONAL_REQUIREMENTS.md
+NFR-TRC-001,non_functional,Every material claim/report statement is traceable to a source locator,P0,M0-M12,"UC-EVD-001,UC-CLM-001,UC-RPT-001",Traceability check in report generation; tests/test_schemas.py,R0/R1,No,NON_FUNCTIONAL_REQUIREMENTS.md
+NFR-REL-001,non_functional,Derived stores are rebuildable from the Raw Vault and Evidence ledger,P0,M1,"UC-NRM-001,UC-SIG-001,UC-RPT-001",Rebuild test comparing regenerated store to live copy,R0/R1,No,NON_FUNCTIONAL_REQUIREMENTS.md
+NFR-SEC-101,non_functional,No secrets are logged or committed,P0,M0-M12,"UC-ING-001,UC-GOV-001",Secret-scan check in scripts/policy_check.py; pre-commit review,R0/R1,Yes,NON_FUNCTIONAL_REQUIREMENTS.md
+NFR-NET-001,non_functional,No network access unless explicitly authorized,P0,M0-M12,"UC-SRC-001,UC-ING-001",Sandbox configuration check; scripts/doctor.py,R0/R1,Yes,NON_FUNCTIONAL_REQUIREMENTS.md
+NFR-PRIV-001,non_functional,No personal or employee tracking; personal data is quarantined,P0,M0-M12,"UC-SRC-001,UC-ING-001",PERSONAL_DATA_POLICY.md conformance check; quarantine test,R2,Yes,NON_FUNCTIONAL_REQUIREMENTS.md
+NFR-SCP-001,non_functional,No automated trade execution,P0,M0-M12,"UC-SIG-001,UC-HYP-001",Architecture review against NON_GOALS.md; scripts/policy_check.py deny-rule check,Denied,No,NON_FUNCTIONAL_REQUIREMENTS.md
+NFR-SCP-002,non_functional,No unapproved bulk scraping or terms circumvention,P0,M0-M12,"UC-SRC-001,UC-ING-001",SOURCE_APPROVAL_POLICY.md conformance; pre-fetch policy check,R0/R1,No,NON_FUNCTIONAL_REQUIREMENTS.md
+NFR-PAR-001,non_functional,Parallel Tasks never share writable state,P0,M1,UC-PAR-001,parallel_orchestrator.py validate; scripts/orchestration_check.py,R0/R1,No,NON_FUNCTIONAL_REQUIREMENTS.md
+NFR-AUD-001,non_functional,Verification status transitions are auditable,P0,M1,"UC-EVD-001,UC-CLM-001,UC-SIG-001,UC-HYP-001",Schema conditional checks; audit-trail test,R0/R1,No,NON_FUNCTIONAL_REQUIREMENTS.md
+NFR-OPS-001,non_functional,The system remains maintainable by a single individual operator,P0,M1,"UC-GOV-001,UC-INT-001",scripts/doctor.py; onboarding walkthrough against START_HERE.md,R0/R1,No,NON_FUNCTIONAL_REQUIREMENTS.md
+NFR-REV-101,non_functional,Reviewer independence is enforced not assumed,P0,M1,UC-REV-001,Reviewer-profile check in scripts/orchestration_check.py,R0/R1,No,NON_FUNCTIONAL_REQUIREMENTS.md
