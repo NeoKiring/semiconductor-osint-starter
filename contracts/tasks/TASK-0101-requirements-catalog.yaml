@@ -1,0 +1,65 @@
+schema_version: "1.2.0"
+task_id: "TASK-0101-requirements-catalog"
+title: "Create initial use-case and requirement catalog"
+milestone: "M1"
+priority: "P0"
+
+risk:
+  tier: "R0"
+  reasons:
+    - "Local, reversible starter development"
+risk_factors:
+  source_public_status: "clear"
+  source_terms_status: "clear"
+  credentials_required: false
+  personal_or_sensitive_data: false
+  destructive_change: false
+  security_boundary_change: false
+  material_dependency_risk: false
+  new_recurring_external_cost_jpy_per_month: "0"
+  remote_operation: "none"
+  protected_or_default_branch_change: false
+  public_repository_exposure: false
+  release_or_deployment: false
+  production_operation: false
+  material_scope_or_autonomy_change: false
+  authentication_bypass: false
+  captcha_bypass: false
+  terms_circumvention: false
+  impersonation: false
+  private_account_access: false
+  personal_tracking: false
+  stolen_or_leaked_confidential_data: false
+  provenance_concealment: false
+  autonomous_trading: false
+authorization:
+  mode: "ai_autonomous"
+  state: "authorized"
+  authorized_by: "starter-v1.2.0"
+
+dependencies:
+  depends_on: []
+parallel:
+  exclusive_resources: []
+execution:
+  task_type: "requirements"
+  complexity: "medium"
+  profile: "auto"
+  reviewer_profile: "auto"
+  timeout_seconds: "2400"
+  max_attempts: "2"
+implementation:
+  writable_paths:
+    - "docs/requirements/USE_CASES.md"
+    - "docs/requirements/FUNCTIONAL_REQUIREMENTS.md"
+    - "docs/requirements/NON_FUNCTIONAL_REQUIREMENTS.md"
+    - "docs/requirements/TRACEABILITY_MATRIX.csv"
+  forbidden_paths:
+    - "schemas/**"
+    - "src/**"
+acceptance_criteria:
+  - "Every P0 requirement has a stable ID"
+  - "Inputs, outputs, errors, verification, and risk impact are present"
+tests:
+  commands:
+    - "python scripts/verify.py"

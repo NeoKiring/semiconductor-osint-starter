@@ -1,0 +1,122 @@
+schema_version: "1.1.1"
+task_id: "TASK-0001"
+title: "Harden repository baseline validation"
+milestone: "M0"
+priority: "P0"
+
+risk:
+  tier: "R0"
+  reasons:
+    - "Offline deterministic diagnostics and tests"
+  rollback: "Revert the local TASK-0001 integration commit"
+
+risk_factors:
+  source_public_status: "clear"
+  source_terms_status: "clear"
+  credentials_required: false
+  personal_or_sensitive_data: false
+  destructive_change: false
+  security_boundary_change: false
+  material_dependency_risk: false
+  new_recurring_external_cost_jpy_per_month: "0"
+  remote_operation: "none"
+  protected_or_default_branch_change: false
+  public_repository_exposure: false
+  release_or_deployment: false
+  production_operation: false
+  material_scope_or_autonomy_change: false
+  authentication_bypass: false
+  captcha_bypass: false
+  terms_circumvention: false
+  impersonation: false
+  private_account_access: false
+  personal_tracking: false
+  stolen_or_leaked_confidential_data: false
+  provenance_concealment: false
+  autonomous_trading: false
+
+authorization:
+  mode: "ai_autonomous"
+  state: "authorized"
+  authorized_by: "starter-policy-v1.1.1"
+  authorized_at: "2026-07-16T00:00:00+09:00"
+  human_exception_id: null
+
+objective:
+  summary: "Review and harden doctor, bootstrap, policy, and verification behavior."
+  business_reason: "The repository baseline must be reliable before domain implementation."
+  out_of_scope:
+    - "External source collection"
+    - "LLM API integration"
+    - "Database implementation"
+
+requirements:
+  related_ids:
+    - "FR-BOOT-001"
+    - "NFR-SEC-001"
+    - "NFR-GOV-001"
+  related_adrs:
+    - "ADR-0001"
+
+preconditions:
+  - "Repository files are available"
+
+implementation:
+  assigned_agent: "codex"
+  recommended_model: "gpt-5.6-terra"
+  writable_paths:
+    - "scripts/**"
+    - "src/semiconductor_osint/**"
+    - "tests/**"
+    - "README.md"
+  forbidden_paths:
+    - "docs/requirements/**"
+    - "docs/architecture/**"
+    - "docs/adr/**"
+    - "source_registry/**"
+    - ".claude/**"
+    - ".codex/**"
+  required_behaviors:
+    - "Entry points resolve the repository root independently of caller working directory"
+    - "Policy checks remain offline and deterministic"
+    - "Windows PowerShell and Bash entry points remain supported"
+  prohibited_behaviors:
+    - "Do not install packages from the network"
+    - "Do not change risk factors"
+
+acceptance_criteria:
+  - id: "AC-001"
+    description: "Doctor succeeds in an intact repository"
+    verification: "python scripts/doctor.py"
+  - id: "AC-002"
+    description: "Policy validation succeeds"
+    verification: "python scripts/policy_check.py"
+  - id: "AC-003"
+    description: "Verification succeeds"
+    verification: "python scripts/verify.py"
+  - id: "AC-004"
+    description: "No file outside writable paths is changed"
+    verification: "git diff --name-only"
+
+tests:
+  commands:
+    - "python scripts/doctor.py"
+    - "python scripts/policy_check.py"
+    - "python scripts/verify.py"
+    - "python -m unittest discover -s tests -v"
+  fixtures: []
+
+migration:
+  required: false
+  destructive: false
+  rollback_plan: "Revert the local TASK-0001 integration commit"
+
+integration:
+  local_commit_allowed: true
+  trusted_task_branch_push_allowed: false
+  release_allowed: false
+
+handoff:
+  status_path: "contracts/status/TASK-0001.yaml"
+  verdict_path: "contracts/verdicts/TASK-0001.yaml"
+  reviewer: "claude"

@@ -1,0 +1,20 @@
+# Repository-scoped Codex defaults.
+# R0/R1 workspace actions are automatically reviewed inside the sandbox.
+model = "gpt-5.6-sol"
+model_reasoning_effort = "medium"
+personality = "pragmatic"
+approval_policy = "on-request"
+approvals_reviewer = "auto_review"
+sandbox_mode = "workspace-write"
+
+[sandbox_workspace_write]
+network_access = false
+exclude_slash_tmp = true
+exclude_tmpdir_env_var = true
+
+[shell_environment_policy]
+inherit = "core"
+exclude = ["*KEY*", "*SECRET*", "*TOKEN*", "*PASSWORD*", "*COOKIE*"]
+
+[windows]
+sandbox = "elevated"

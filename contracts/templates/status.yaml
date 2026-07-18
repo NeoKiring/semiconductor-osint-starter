@@ -1,0 +1,37 @@
+schema_version: "1.1"
+task_id: "TASK-XXXX"
+state: "not_started"
+started_at: null
+completed_at: null
+
+authorization_check:
+  risk_tier: null
+  mode: null
+  state: null
+  executable_without_human: false
+
+execution:
+  provider: "openai"
+  requested_model: "gpt-5.6-sol"
+  resolved_model: null
+  cli_version: null
+
+scope:
+  changed_files: []
+  scope_violation_detected: false
+  preexisting_changes_protected: true
+
+acceptance_check: []
+tests: []
+dependencies_added: []
+migrations: []
+security_notes: []
+unresolved_issues: []
+design_change_requests: []
+
+git:
+  local_commit_created: false
+  commit_id: null
+  remote_push_performed: false
+
+ready_for_claude_review: false

@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "task_id",
+    "verdict",
+    "summary",
+    "blocking_findings",
+    "non_blocking_findings",
+    "tests_assessed"
+  ],
+  "properties": {
+    "task_id": {
+      "type": "string"
+    },
+    "verdict": {
+      "enum": [
+        "approved",
+        "approved_with_non_blocking_findings",
+        "changes_required",
+        "rejected"
+      ]
+    },
+    "summary": {
+      "type": "string"
+    },
+    "blocking_findings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "non_blocking_findings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "tests_assessed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "scope_ok": {
+      "type": "boolean"
+    },
+    "security_ok": {
+      "type": "boolean"
+    },
+    "pit_ok": {
+      "type": "boolean"
+    }
+  }
+}

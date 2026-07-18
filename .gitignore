@@ -1,0 +1,59 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+
+# Local agent settings and memory
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/agent-memory-local/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Runtime and derived data
+var/
+logs/
+reports/generated/
+*.db
+*.sqlite
+*.sqlite3
+
+# External vault must never be placed in Git
+osint-vault/
+vault/
+raw/
+quarantine/
+
+governance/trusted_remote.local.json
+.osint-task-state/
+
+.orchestrator/
+.claude/worktrees/
+.semiconductor-osint-worktrees/
+*.stdout.log
+*.stderr.log
+
+*.bak

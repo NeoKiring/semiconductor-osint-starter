@@ -1,0 +1,107 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import time
+
+from .models import Route, TaskSpec
+
+
+@dataclass(frozen=True)
+class AgentResult:
+    returncode: int
+    stdout_path: Path
+    stderr_path: Path
+    final_path: Path
+    elapsed_seconds: float
+
+
+def _logs(root: Path, plan_id: str, task_id: str, stage: str) -> tuple[Path, Path, Path]:
+    base = root / ".orchestrator" / "logs" / plan_id / task_id
+    base.mkdir(parents=True, exist_ok=True)
+    return base / f"{stage}.stdout.log", base / f"{stage}.stderr.log", base / f"{stage}.final.json"
+
+
+def _prompt(task: TaskSpec, stage: str, base_commit: str) -> str:
+    if stage == "implementation":
+        return (
+            f"Implement {task.task_id}. Read AGENTS.md and {task.contract_path.as_posix()}. "
+            f"Base commit: {base_commit}. Work only within writable_paths. "
+            "Do not merge, push, release, deploy, modify risk/routing fields, or touch another Task. "
+            "Run Task tests and leave a clean, reviewable working tree with the implementation changes."
+        )
+    return (
+        f"Review {task.task_id} independently. Read AGENTS.md and {task.contract_path.as_posix()}. "
+        f"Compare HEAD against base commit {base_commit}. Do not edit files. "
+        "Assess scope, acceptance criteria, tests, security, PIT correctness, error handling, and maintainability. "
+        "Return only the required structured review result."
+    )
+
+
+def run_agent(root: Path, plan_id: str, task: TaskSpec, route: Route, worktree: Path, stage: str, base_commit: str) -> AgentResult:
+    stdout_path, stderr_path, final_path = _logs(root, plan_id, task.task_id, stage)
+    profile = route.implementation_profile if stage == "implementation" else route.reviewer_profile
+    backend = route.implementation_backend if stage == "implementation" else route.reviewer_backend
+    model = route.implementation_model if stage == "implementation" else route.reviewer_model
+    prompt = _prompt(task, stage, base_commit)
+
+    if backend == "codex":
+        executable = shutil.which("codex")
+        if not executable:
+            raise FileNotFoundError("Codex CLI is not on PATH")
+        sandbox = "workspace-write" if stage == "implementation" else "read-only"
+        command = [
+            executable, "exec", "--cd", str(worktree), "--model", model,
+            "--sandbox", sandbox, "--ephemeral", "--output-last-message", str(final_path),
+        ]
+        if stage == "review":
+            command += ["--output-schema", str(root / "schemas/review-result.schema.json")]
+        command.append(prompt)
+    elif backend == "claude":
+        executable = shutil.which("claude")
+        if not executable:
+            raise FileNotFoundError("Claude Code CLI is not on PATH")
+        command = [
+            executable, "-p", prompt, "--model", model,
+            "--output-format", "json", "--no-session-persistence",
+            "--max-turns", "40" if stage == "implementation" else "25",
+            "--permission-mode", "acceptEdits" if stage == "implementation" else "dontAsk",
+        ]
+        if stage == "review":
+            command += ["--json-schema", (root / "schemas/review-result.schema.json").read_text(encoding="utf-8")]
+    else:
+        raise ValueError(f"Unsupported backend {backend!r} for profile {profile}")
+
+    started = time.monotonic()
+    with stdout_path.open("w", encoding="utf-8") as out, stderr_path.open("w", encoding="utf-8") as err:
+        cp = subprocess.run(command, cwd=worktree, stdout=out, stderr=err, text=True, check=False, timeout=task.timeout_seconds)
+    elapsed = time.monotonic() - started
+
+    if backend == "claude" and cp.returncode == 0:
+        # Claude JSON envelope is stdout; preserve structured output separately.
+        try:
+            envelope = json.loads(stdout_path.read_text(encoding="utf-8"))
+            result = envelope.get("structured_output") or envelope.get("result")
+            if isinstance(result, dict):
+                final_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
+            elif result is not None:
+                final_path.write_text(str(result), encoding="utf-8")
+        except (json.JSONDecodeError, OSError):
+            pass
+
+    return AgentResult(cp.returncode, stdout_path, stderr_path, final_path, elapsed)
+
+
+def run_test_commands(task: TaskSpec, worktree: Path) -> list[tuple[str, int]]:
+    results: list[tuple[str, int]] = []
+    for command in task.test_commands:
+        cp = subprocess.run(command, cwd=worktree, shell=True, check=False)
+        results.append((command, cp.returncode))
+        if cp.returncode:
+            break
+    return results

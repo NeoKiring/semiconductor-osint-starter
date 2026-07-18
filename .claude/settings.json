@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "model": "fable",
+  "agent": "fable-orchestrator",
+  "teammateDefaultModel": "sonnet",
+  "worktree": {
+    "baseRef": "head"
+  },
+  "permissions": {
+    "defaultMode": "auto",
+    "allow": [
+      "Bash(python scripts/doctor.py)",
+      "Bash(python scripts/policy_check.py)",
+      "Bash(python scripts/orchestration_check.py)",
+      "Bash(python scripts/verify.py)",
+      "Bash(python scripts/parallel_orchestrator.py *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./secrets/**)",
+      "Read(./var/**)",
+      "Read(./osint-vault/**)",
+      "Bash(codex *)",
+      "Bash(claude -p *)",
+      "Bash(git worktree *)",
+      "Bash(git merge *)",
+      "Bash(git push *)",
+      "Bash(git tag *)",
+      "Bash(git rebase *)",
+      "Bash(git reset *)",
+      "Bash(git clean *)",
+      "Bash(rm -rf *)",
+      "Bash(curl *)",
+      "Bash(wget *)"
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "enabled": false,
+  "remote_name": "origin",
+  "remote_url_sha256": "REPLACE_WITH_SHA256_OF_NORMALIZED_REMOTE_URL",
+  "repository_exposure": "private",
+  "allowed_branch_regex": "^ai/task-[A-Z0-9_-]+$",
+  "allow_default_branch": false,
+  "allow_force_push": false,
+  "allow_tags": false,
+  "allow_branch_delete": false
+}

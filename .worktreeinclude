@@ -1,0 +1,2 @@
+# Intentionally empty by default.
+# Do not copy .env, credentials, Raw Vault, or personal files into worktrees.

@@ -1,0 +1,65 @@
+schema_version: "1.2.0"
+task_id: "TASK-0102-domain-glossary"
+title: "Create semiconductor domain glossary and relationship catalog"
+milestone: "M2"
+priority: "P0"
+
+risk:
+  tier: "R0"
+  reasons:
+    - "Local, reversible starter development"
+risk_factors:
+  source_public_status: "clear"
+  source_terms_status: "clear"
+  credentials_required: false
+  personal_or_sensitive_data: false
+  destructive_change: false
+  security_boundary_change: false
+  material_dependency_risk: false
+  new_recurring_external_cost_jpy_per_month: "0"
+  remote_operation: "none"
+  protected_or_default_branch_change: false
+  public_repository_exposure: false
+  release_or_deployment: false
+  production_operation: false
+  material_scope_or_autonomy_change: false
+  authentication_bypass: false
+  captcha_bypass: false
+  terms_circumvention: false
+  impersonation: false
+  private_account_access: false
+  personal_tracking: false
+  stolen_or_leaked_confidential_data: false
+  provenance_concealment: false
+  autonomous_trading: false
+authorization:
+  mode: "ai_autonomous"
+  state: "authorized"
+  authorized_by: "starter-v1.2.0"
+
+dependencies:
+  depends_on: []
+parallel:
+  exclusive_resources: []
+execution:
+  task_type: "domain"
+  complexity: "medium"
+  profile: "auto"
+  reviewer_profile: "auto"
+  timeout_seconds: "2400"
+  max_attempts: "2"
+implementation:
+  writable_paths:
+    - "domain_packs/semiconductor/GLOSSARY.md"
+    - "domain_packs/semiconductor_equipment/GLOSSARY.md"
+    - "domain_packs/electronic_components/GLOSSARY.md"
+    - "docs/architecture/DOMAIN_RELATIONSHIPS.md"
+  forbidden_paths:
+    - "schemas/**"
+    - "src/**"
+acceptance_criteria:
+  - "Terms distinguish device, equipment, fab infrastructure, and component concepts"
+  - "Known misleading correlations and alternative explanations are recorded"
+tests:
+  commands:
+    - "python scripts/verify.py"

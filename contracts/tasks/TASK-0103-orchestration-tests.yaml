@@ -1,0 +1,61 @@
+schema_version: "1.2.0"
+task_id: "TASK-0103-orchestration-tests"
+title: "Expand orchestration unit and failure-path tests"
+milestone: "M0"
+priority: "P0"
+
+risk:
+  tier: "R0"
+  reasons:
+    - "Local, reversible starter development"
+risk_factors:
+  source_public_status: "clear"
+  source_terms_status: "clear"
+  credentials_required: false
+  personal_or_sensitive_data: false
+  destructive_change: false
+  security_boundary_change: false
+  material_dependency_risk: false
+  new_recurring_external_cost_jpy_per_month: "0"
+  remote_operation: "none"
+  protected_or_default_branch_change: false
+  public_repository_exposure: false
+  release_or_deployment: false
+  production_operation: false
+  material_scope_or_autonomy_change: false
+  authentication_bypass: false
+  captcha_bypass: false
+  terms_circumvention: false
+  impersonation: false
+  private_account_access: false
+  personal_tracking: false
+  stolen_or_leaked_confidential_data: false
+  provenance_concealment: false
+  autonomous_trading: false
+authorization:
+  mode: "ai_autonomous"
+  state: "authorized"
+  authorized_by: "starter-v1.2.0"
+
+dependencies:
+  depends_on: []
+parallel:
+  exclusive_resources: []
+execution:
+  task_type: "test"
+  complexity: "medium"
+  profile: "codex-terra-implementer"
+  reviewer_profile: "sonnet5-code-reviewer"
+  timeout_seconds: "1800"
+  max_attempts: "2"
+implementation:
+  writable_paths:
+    - "tests/orchestration/**"
+  forbidden_paths:
+    - "src/**"
+    - "schemas/**"
+acceptance_criteria:
+  - "DAG cycles, missing dependencies, path conflicts, and routing independence are tested"
+tests:
+  commands:
+    - "python -m unittest discover -s tests -v"

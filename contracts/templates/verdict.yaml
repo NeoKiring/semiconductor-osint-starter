@@ -1,0 +1,37 @@
+schema_version: "1.1"
+task_id: "TASK-XXXX"
+reviewed_at: null
+
+reviewer:
+  provider: "anthropic"
+  requested_model: "claude-fable-5"
+  resolved_model: null
+  cli_version: null
+
+result: "pending"
+# approved | approved_with_non_blocking_findings | changes_required
+# rejected | escalate_to_human
+
+risk_review:
+  tier_confirmed: false
+  r2_condition_detected: false
+  findings: []
+
+scope_review:
+  passed: false
+  findings: []
+
+requirement_review: []
+acceptance_review: []
+blocking_findings: []
+non_blocking_findings: []
+security_findings: []
+migration_findings: []
+test_observations: []
+required_actions: []
+
+integration:
+  local_merge_recommendation: "hold"
+  remote_push_recommendation: "prohibited_without_r2"
+  human_decision_required: false
+  human_decision_reason: null

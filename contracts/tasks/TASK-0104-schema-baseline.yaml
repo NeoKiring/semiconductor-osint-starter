@@ -1,0 +1,66 @@
+schema_version: "1.2.0"
+task_id: "TASK-0104-schema-baseline"
+title: "Refine core schema baseline after requirements catalog"
+milestone: "M2"
+priority: "P0"
+
+risk:
+  tier: "R0"
+  reasons:
+    - "Local, reversible starter development"
+risk_factors:
+  source_public_status: "clear"
+  source_terms_status: "clear"
+  credentials_required: false
+  personal_or_sensitive_data: false
+  destructive_change: false
+  security_boundary_change: false
+  material_dependency_risk: false
+  new_recurring_external_cost_jpy_per_month: "0"
+  remote_operation: "none"
+  protected_or_default_branch_change: false
+  public_repository_exposure: false
+  release_or_deployment: false
+  production_operation: false
+  material_scope_or_autonomy_change: false
+  authentication_bypass: false
+  captcha_bypass: false
+  terms_circumvention: false
+  impersonation: false
+  private_account_access: false
+  personal_tracking: false
+  stolen_or_leaked_confidential_data: false
+  provenance_concealment: false
+  autonomous_trading: false
+authorization:
+  mode: "ai_autonomous"
+  state: "authorized"
+  authorized_by: "starter-v1.2.0"
+
+dependencies:
+  depends_on:
+    - "TASK-0101-requirements-catalog"
+    - "TASK-0102-domain-glossary"
+parallel:
+  exclusive_resources:
+    - "schema-registry"
+execution:
+  task_type: "complex-code"
+  complexity: "high"
+  profile: "codex-sol-implementer"
+  reviewer_profile: "sonnet5-code-reviewer"
+  timeout_seconds: "3600"
+  max_attempts: "2"
+implementation:
+  writable_paths:
+    - "schemas/**"
+    - "src/semiconductor_osint/models/**"
+    - "tests/models/**"
+  forbidden_paths:
+    - "migrations/**"
+acceptance_criteria:
+  - "Schemas reflect M1 requirements and domain relationships"
+  - "Existing fixture compatibility is explicitly tested"
+tests:
+  commands:
+    - "python scripts/verify.py"

@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/schemas/claim.schema.json",
+  "title": "Claim",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "claim_id",
+    "claim_type",
+    "status",
+    "evidence_ids"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string"
+    },
+    "claim_id": {
+      "type": "string"
+    },
+    "claim_type": {
+      "enum": [
+        "confirmed_fact",
+        "secondary_report",
+        "observation",
+        "estimate",
+        "analytical_hypothesis",
+        "forecast",
+        "unverified_information"
+      ]
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "evidence_supported",
+        "human_verified",
+        "rejected",
+        "superseded"
+      ]
+    },
+    "evidence_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "subject_entity_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "predicate": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "value": {},
+    "period": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "evidence_supported",
+              "human_verified"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "evidence_ids": {
+            "minItems": 1
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/schemas/signal.schema.json",
+  "title": "SignalDefinition",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "signal_id",
+    "version",
+    "causal_hypothesis",
+    "inputs",
+    "expected_lag",
+    "alternative_explanations",
+    "invalidation_conditions",
+    "lifecycle_status"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string"
+    },
+    "signal_id": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "causal_hypothesis": {
+      "type": "string"
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "expected_lag": {
+      "type": "string"
+    },
+    "alternative_explanations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "invalidation_conditions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "prohibited_uses": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "lifecycle_status": {
+      "enum": [
+        "idea",
+        "candidate",
+        "research_only",
+        "shadow_validated",
+        "approved_supporting_signal",
+        "degraded",
+        "retired"
+      ]
+    }
+  }
+}

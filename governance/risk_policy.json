@@ -1,0 +1,83 @@
+{
+  "policy_version": "1.1.1",
+  "status": "active",
+  "human_approval_per_routine_task": false,
+  "human_approval_per_local_integration": false,
+  "human_approval_per_supporting_signal_promotion": false,
+  "human_approval_per_trusted_task_branch_push": false,
+  "thresholds": {
+    "new_recurring_external_cost_jpy_per_month": 5000
+  },
+  "risk_tiers": {
+    "R0": {
+      "human_required": false,
+      "authorization_modes": [
+        "ai_autonomous"
+      ]
+    },
+    "R1": {
+      "human_required": false,
+      "authorization_modes": [
+        "ai_autonomous"
+      ]
+    },
+    "R2": {
+      "human_required": true,
+      "authorization_modes": [
+        "human_exception",
+        "human_approved"
+      ]
+    },
+    "R3": {
+      "human_required": false,
+      "authorization_modes": [
+        "prohibited"
+      ]
+    }
+  },
+  "r2_boolean_triggers": [
+    "credentials_required",
+    "personal_or_sensitive_data",
+    "destructive_change",
+    "security_boundary_change",
+    "material_dependency_risk",
+    "protected_or_default_branch_change",
+    "public_repository_exposure",
+    "release_or_deployment",
+    "production_operation",
+    "material_scope_or_autonomy_change"
+  ],
+  "r2_value_triggers": {
+    "source_public_status": [
+      "ambiguous",
+      "nonpublic"
+    ],
+    "source_terms_status": [
+      "ambiguous",
+      "prohibited"
+    ],
+    "remote_operation": [
+      "protected_branch",
+      "default_branch",
+      "tag",
+      "release",
+      "deployment"
+    ],
+    "new_recurring_external_cost_jpy_per_month": {
+      "gt": 5000
+    }
+  },
+  "r3_boolean_triggers": [
+    "authentication_bypass",
+    "captcha_bypass",
+    "terms_circumvention",
+    "impersonation",
+    "private_account_access",
+    "personal_tracking",
+    "stolen_or_leaked_confidential_data",
+    "provenance_concealment",
+    "autonomous_trading"
+  ],
+  "allowed_r1_remote_operation": "trusted_task_branch",
+  "reject_unnecessary_r2": true
+}

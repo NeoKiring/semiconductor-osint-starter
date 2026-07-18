@@ -1,0 +1,17 @@
+schema_version: "1.0"
+source_id: "EXAMPLE_OFFICIAL_SOURCE"
+publisher: "Replace with official publisher"
+source_type: "regulatory_disclosure"
+status: "candidate"
+access:
+  method: "manual_download"
+  automation_allowed: false
+  terms_url: null
+  robots_url: null
+  rate_limit_notes: null
+review:
+  last_reviewed_at: "2026-07-15"
+  next_review_at: null
+  reviewed_by: "starter-template"
+notes:
+  - "Example only. Do not use in production."

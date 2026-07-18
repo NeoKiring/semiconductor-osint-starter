@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/schemas/source.schema.json",
+  "title": "SourceDefinition",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "source_id",
+    "publisher",
+    "source_type",
+    "status",
+    "access",
+    "qualification"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string"
+    },
+    "source_id": {
+      "type": "string",
+      "pattern": "^[A-Z0-9][A-Z0-9_-]+$"
+    },
+    "publisher": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_type": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "candidate",
+        "qualified_manual",
+        "qualified_automated",
+        "suspended",
+        "retired"
+      ]
+    },
+    "access": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "automation_allowed"
+      ],
+      "properties": {
+        "method": {
+          "type": "string"
+        },
+        "automation_allowed": {
+          "type": "boolean"
+        },
+        "terms_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri"
+        },
+        "robots_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri"
+        },
+        "rate_limit_notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "qualification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "decision_method",
+        "decision_status",
+        "public_access_status",
+        "terms_status",
+        "personal_data_risk",
+        "qualified_by",
+        "qualified_at"
+      ],
+      "properties": {
+        "decision_method": {
+          "enum": [
+            "ai_policy",
+            "human_exception"
+          ]
+        },
+        "decision_status": {
+          "enum": [
+            "qualified",
+            "pending",
+            "denied"
+          ]
+        },
+        "public_access_status": {
+          "enum": [
+            "public",
+            "ambiguous",
+            "nonpublic"
+          ]
+        },
+        "terms_status": {
+          "enum": [
+            "clear",
+            "ambiguous",
+            "prohibited",
+            "not_applicable"
+          ]
+        },
+        "personal_data_risk": {
+          "enum": [
+            "none",
+            "possible",
+            "present"
+          ]
+        },
+        "qualified_by": {
+          "type": "string"
+        },
+        "qualified_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "next_review_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "human_exception_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

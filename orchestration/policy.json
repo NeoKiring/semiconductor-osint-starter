@@ -1,0 +1,51 @@
+{
+  "schema_version": "1.0",
+  "default_max_parallel": 3,
+  "max_parallel_by_profile": {
+    "codex-sol-implementer": 1,
+    "codex-terra-implementer": 2,
+    "sonnet5-domain-implementer": 2,
+    "sonnet5-code-reviewer": 2,
+    "codex-sol-reviewer": 1
+  },
+  "merge_parallelism": 1,
+  "default_timeout_seconds": 3600,
+  "default_max_attempts": 2,
+  "worktree_parent_name": ".semiconductor-osint-worktrees",
+  "state_directory": ".orchestrator",
+  "integration_branch_prefix": "ai/integration/",
+  "task_branch_prefix": "ai/task/",
+  "serialized_paths": [
+    "pyproject.toml",
+    "requirements-dev.txt",
+    "requirements*.txt",
+    "schemas/**",
+    "migrations/**",
+    ".claude/**",
+    ".codex/**",
+    "governance/**",
+    "contracts/templates/**"
+  ],
+  "serialized_resources": [
+    "schema-registry",
+    "database-migration",
+    "dependency-manifest",
+    "project-settings",
+    "autonomy-policy",
+    "source-registry-state",
+    "integration-branch",
+    "release-metadata"
+  ],
+  "review_independence": {
+    "openai": [
+      "anthropic"
+    ],
+    "anthropic": [
+      "openai"
+    ]
+  },
+  "full_verify_command": [
+   "python",
+   "scripts/verify.py"
+  ]
+}

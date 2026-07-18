@@ -1,0 +1,21 @@
+schema_version: "1.0"
+exception_id: "EXC-XXXX"
+task_id: "TASK-XXXX"
+risk_tier: "R2"
+status: "pending"
+
+specific_action_requiring_approval: ""
+reason: ""
+safe_work_that_can_continue: []
+data_impact: ""
+security_impact: ""
+cost_impact: ""
+reversibility: ""
+recommended_option: ""
+safer_alternative: ""
+
+decision:
+  decided_by: null
+  decided_at: null
+  result: null
+  conditions: []

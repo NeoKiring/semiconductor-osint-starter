@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/schemas/evidence.schema.json",
+  "title": "Evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "evidence_id",
+    "document_id",
+    "locator",
+    "raw_text",
+    "criticality",
+    "verification"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string"
+    },
+    "evidence_id": {
+      "type": "string"
+    },
+    "document_id": {
+      "type": "string"
+    },
+    "locator": {
+      "type": "object",
+      "minProperties": 1
+    },
+    "raw_text": {
+      "type": "string"
+    },
+    "normalized_value": {},
+    "unit": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "currency": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "criticality": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "methods"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "unreviewed",
+            "machine_validated",
+            "cross_checked",
+            "human_verified",
+            "rejected",
+            "superseded"
+          ]
+        },
+        "methods": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "schema_validation",
+              "deterministic_recalculation",
+              "independent_source",
+              "independent_parser",
+              "human_review"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "verified_by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "verified_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "human_verified"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "verified_by",
+              "verified_at"
+            ],
+            "properties": {
+              "methods": {
+                "contains": {
+                  "const": "human_review"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,117 @@
+{
+  "schema_version": "1.0",
+  "orchestrator": {
+    "profile": "fable5-orchestrator",
+    "provider": "anthropic",
+    "model": "fable",
+    "writes_production_code": false
+  },
+  "profiles": {
+    "codex-sol-implementer": {
+      "provider": "openai",
+      "backend": "codex",
+      "model": "gpt-5.6-sol",
+      "mode": "implementation",
+      "sandbox": "workspace-write",
+      "reasoning_effort": "high",
+      "max_concurrency": 1
+    },
+    "codex-terra-implementer": {
+      "provider": "openai",
+      "backend": "codex",
+      "model": "gpt-5.6-terra",
+      "mode": "implementation",
+      "sandbox": "workspace-write",
+      "reasoning_effort": "medium",
+      "max_concurrency": 2
+    },
+    "sonnet5-domain-implementer": {
+      "provider": "anthropic",
+      "backend": "claude",
+      "model": "sonnet",
+      "mode": "implementation",
+      "permission_mode": "acceptEdits",
+      "max_concurrency": 2,
+      "max_turns": 40,
+      "max_budget_usd": 8.0
+    },
+    "sonnet5-code-reviewer": {
+      "provider": "anthropic",
+      "backend": "claude",
+      "model": "sonnet",
+      "mode": "review",
+      "permission_mode": "dontAsk",
+      "max_concurrency": 2,
+      "max_turns": 25,
+      "max_budget_usd": 4.0
+    },
+    "codex-sol-reviewer": {
+      "provider": "openai",
+      "backend": "codex",
+      "model": "gpt-5.6-sol",
+      "mode": "review",
+      "sandbox": "read-only",
+      "reasoning_effort": "high",
+      "max_concurrency": 1
+    },
+    "luna-readonly-triage": {
+      "provider": "openai",
+      "backend": "codex",
+      "model": "gpt-5.6-luna",
+      "mode": "triage",
+      "sandbox": "read-only",
+      "reasoning_effort": "low",
+      "max_concurrency": 3
+    }
+  },
+  "auto_rules": [
+    {
+      "task_types": [
+        "architecture",
+        "orchestration"
+      ],
+      "route": "fable5-orchestrator"
+    },
+    {
+      "task_types": [
+        "complex-code",
+        "security-code",
+        "migration",
+        "integration-fix"
+      ],
+      "route": "codex-sol-implementer"
+    },
+    {
+      "task_types": [
+        "code",
+        "test",
+        "parser",
+        "cli",
+        "refactor"
+      ],
+      "route": "codex-terra-implementer"
+    },
+    {
+      "task_types": [
+        "domain",
+        "documentation",
+        "requirements",
+        "prompt",
+        "eval-content"
+      ],
+      "route": "sonnet5-domain-implementer"
+    },
+    {
+      "task_types": [
+        "triage",
+        "log-summary"
+      ],
+      "route": "luna-readonly-triage"
+    }
+  ],
+  "review_rules": {
+    "codex-sol-implementer": "sonnet5-code-reviewer",
+    "codex-terra-implementer": "sonnet5-code-reviewer",
+    "sonnet5-domain-implementer": "codex-sol-reviewer"
+  }
+}
