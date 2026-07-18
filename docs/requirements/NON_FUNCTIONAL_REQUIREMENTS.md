@@ -153,7 +153,7 @@ distinct area codes are used below to avoid collision.
 - Error behavior: Any code path connecting output to order placement is rejected in design/review, not merely disabled by configuration.
 - Verification: Architecture review against `NON_GOALS.md`; `scripts/policy_check.py` deny-rule check.
 - Failure state: N/A — denied action.
-- Risk tier impact: Denied (non-negotiable boundary in `PROJECT_CHARTER.md`).
+- Risk tier impact: R3 — prohibited per `governance/risk_policy.json` `r3_boolean_triggers` (`autonomous_trading`); non-negotiable boundary in `PROJECT_CHARTER.md`. Human approval cannot authorize this action, per `AUTONOMY_POLICY.md` §3.
 - R2 trigger: No — cannot be approved even as an exception.
 - Related use cases: UC-SIG-001, UC-HYP-001
 

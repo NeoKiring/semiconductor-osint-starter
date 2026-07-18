@@ -63,8 +63,8 @@ Field values reference `schemas/*.schema.json`, `AUTONOMY_POLICY.md`, and
 - Error behavior: An ingestion attempt against a suspended/retired/prohibited source is logged and blocked, never silently skipped.
 - Verification: `scripts/policy_check.py`; ingestion pre-check test.
 - Failure state: No Document manifest is created; no bytes are written to the Raw Vault.
-- Risk tier impact: R0/R1 to enforce the block; using such a source anyway is a denied action, not R2.
-- R2 trigger: No (denial, not an exception path).
+- Risk tier impact: R2 for the risk-factor classification — `qualification.terms_status = prohibited` is an explicit R2 value trigger (`governance/risk_policy.json` `r2_value_triggers.source_terms_status`); enforcing the resulting block described here is routine R0/R1 operation.
+- R2 trigger: Yes, for classification of the `terms_status = prohibited` factor per `governance/risk_policy.json`. This is not an exception path for ingestion: no R2 human exception can authorize ingestion from a prohibited, suspended, or retired source — the deny in this requirement is unconditional.
 - Related use cases: UC-SRC-001
 
 ## Ingestion / Raw Vault

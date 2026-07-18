@@ -1,7 +1,7 @@
 requirement_id,requirement_type,title,priority,milestone,related_use_cases,verification,risk_tier_impact,r2_trigger,source_document
 FR-SRC-001,functional,Register a candidate source,P0,M2,UC-SRC-001,schemas/source.schema.json validation; scripts/policy_check.py,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
 FR-SRC-002,functional,Record an AI source-qualification decision,P0,M2,UC-SRC-001,docs/compliance/SOURCE_APPROVAL_POLICY.md rule check; scripts/policy_check.py,R0/R1,Yes,FUNCTIONAL_REQUIREMENTS.md
-FR-SRC-003,functional,Deny use of a suspended or terms-prohibited source,P0,M2,UC-SRC-001,scripts/policy_check.py; ingestion pre-check test,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
+FR-SRC-003,functional,Deny use of a suspended or terms-prohibited source,P0,M2,UC-SRC-001,scripts/policy_check.py; ingestion pre-check test,R2 (classification); R0/R1 (enforcement),Yes,FUNCTIONAL_REQUIREMENTS.md
 FR-ING-001,functional,Import a document into the immutable Raw Vault,P0,M2,UC-ING-001,schemas/document.schema.json validation; hash recomputation test,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
 FR-ING-002,functional,Compute and record a content hash for every document,P0,M2,UC-ING-001,Hash recomputation against Raw Vault content; scripts/verify.py,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
 FR-ING-003,functional,Prevent duplicate or overwritten Raw Vault content,P0,M2,UC-ING-001,Duplicate-import test; scripts/orchestration_check.py,R0/R1,Yes,FUNCTIONAL_REQUIREMENTS.md
@@ -42,8 +42,8 @@ NFR-REL-001,non_functional,Derived stores are rebuildable from the Raw Vault and
 NFR-SEC-101,non_functional,No secrets are logged or committed,P0,M0-M12,"UC-ING-001,UC-GOV-001",Secret-scan check in scripts/policy_check.py; pre-commit review,R0/R1,Yes,NON_FUNCTIONAL_REQUIREMENTS.md
 NFR-NET-001,non_functional,No network access unless explicitly authorized,P0,M0-M12,"UC-SRC-001,UC-ING-001",Sandbox configuration check; scripts/doctor.py,R0/R1,Yes,NON_FUNCTIONAL_REQUIREMENTS.md
 NFR-PRIV-001,non_functional,Incidental personal or sensitive data is quarantined pending a human exception,P0,M0-M12,"UC-SRC-001,UC-ING-001",PERSONAL_DATA_POLICY.md conformance check; quarantine test,R2,Yes,NON_FUNCTIONAL_REQUIREMENTS.md
-NFR-PRIV-002,non_functional,Personal tracking of individuals is prohibited (R3),P0,M0-M12,"UC-SRC-001,UC-ING-001",SOURCE_APPROVAL_POLICY.md and PERSONAL_DATA_POLICY.md conformance check; scripts/policy_check.py deny-rule check,Denied,No,NON_FUNCTIONAL_REQUIREMENTS.md
-NFR-SCP-001,non_functional,No automated trade execution,P0,M0-M12,"UC-SIG-001,UC-HYP-001",Architecture review against NON_GOALS.md; scripts/policy_check.py deny-rule check,Denied,No,NON_FUNCTIONAL_REQUIREMENTS.md
+NFR-PRIV-002,non_functional,Personal tracking of individuals is prohibited (R3),P0,M0-M12,"UC-SRC-001,UC-ING-001",SOURCE_APPROVAL_POLICY.md and PERSONAL_DATA_POLICY.md conformance check; scripts/policy_check.py deny-rule check,R3,No,NON_FUNCTIONAL_REQUIREMENTS.md
+NFR-SCP-001,non_functional,No automated trade execution,P0,M0-M12,"UC-SIG-001,UC-HYP-001",Architecture review against NON_GOALS.md; scripts/policy_check.py deny-rule check,R3,No,NON_FUNCTIONAL_REQUIREMENTS.md
 NFR-SCP-002,non_functional,No unapproved bulk scraping or terms circumvention,P0,M0-M12,"UC-SRC-001,UC-ING-001",SOURCE_APPROVAL_POLICY.md conformance; pre-fetch policy check,R0/R1,No,NON_FUNCTIONAL_REQUIREMENTS.md
 NFR-PAR-001,non_functional,Parallel Tasks never share writable state,P0,M1,UC-PAR-001,parallel_orchestrator.py validate; scripts/orchestration_check.py,R0/R1,No,NON_FUNCTIONAL_REQUIREMENTS.md
 NFR-AUD-001,non_functional,Verification status transitions are auditable,P0,M1,"UC-EVD-001,UC-CLM-001,UC-SIG-001,UC-HYP-001",Schema conditional checks; audit-trail test,R0/R1,No,NON_FUNCTIONAL_REQUIREMENTS.md
