@@ -39,6 +39,16 @@ class SchemaBaselineTests(unittest.TestCase):
         self.assertEqual("candidate", canonical["status"])
         self.assertEqual("pending", canonical["qualification"]["decision_status"])
         self.assertEqual("ambiguous", canonical["qualification"]["terms_status"])
+        self.assertEqual("possible", canonical["qualification"]["personal_data_risk"])
+
+    def test_legacy_source_upgrade_preserves_explicit_personal_data_assessment(self) -> None:
+        fixture_path = ROOT / "source_registry/candidate/EXAMPLE_OFFICIAL_SOURCE.yaml"
+        fixture = yaml.safe_load(fixture_path.read_text(encoding="utf-8"))
+        fixture["review"]["personal_data_risk"] = "none"
+
+        canonical = validate_source_definition(fixture, allow_legacy=True)
+
+        self.assertEqual("none", canonical["qualification"]["personal_data_risk"])
 
     def test_canonical_source_rejects_qualified_decision_without_audit_fields(self) -> None:
         source = {

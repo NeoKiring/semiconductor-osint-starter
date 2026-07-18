@@ -70,7 +70,7 @@ def upgrade_legacy_source(record: Mapping[str, Any]) -> dict[str, Any]:
         "decision_status": "pending",
         "public_access_status": "ambiguous",
         "terms_status": "ambiguous",
-        "personal_data_risk": "none",
+        "personal_data_risk": review.get("personal_data_risk", "possible"),
         "qualified_by": None,
         "qualified_at": None,
         "next_review_at": review.get("next_review_at"),
