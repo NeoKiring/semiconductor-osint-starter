@@ -3,6 +3,7 @@
   "$id": "https://example.invalid/schemas/hypothesis.schema.json",
   "title": "InvestmentHypothesis",
   "type": "object",
+  "additionalProperties": false,
   "required": [
     "schema_version",
     "hypothesis_id",

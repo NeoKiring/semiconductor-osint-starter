@@ -1,0 +1,206 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/schemas/metric.schema.json",
+  "title": "MetricRecord",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/metric_definition"
+    },
+    {
+      "$ref": "#/$defs/metric_value"
+    }
+  ],
+  "$defs": {
+    "input_field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "input_type",
+        "field"
+      ],
+      "properties": {
+        "input_type": {
+          "enum": [
+            "claim",
+            "evidence"
+          ]
+        },
+        "field": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "metric_definition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record_type",
+        "schema_version",
+        "metric_id",
+        "definition",
+        "calculation_rule",
+        "calculation_rule_version",
+        "calculation_method",
+        "unit",
+        "input_fields",
+        "status"
+      ],
+      "properties": {
+        "record_type": {
+          "const": "metric_definition"
+        },
+        "schema_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "metric_id": {
+          "type": "string",
+          "pattern": "^[A-Z0-9][A-Z0-9_-]+$"
+        },
+        "definition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "calculation_rule": {
+          "type": "string",
+          "minLength": 1
+        },
+        "calculation_rule_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "calculation_method": {
+          "const": "deterministic_rule",
+          "default": "deterministic_rule"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "input_fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/input_field"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "minimum_verification_status": {
+          "enum": [
+            "unreviewed",
+            "machine_validated",
+            "cross_checked",
+            "human_verified"
+          ]
+        },
+        "status": {
+          "enum": [
+            "draft",
+            "active",
+            "deprecated",
+            "retired"
+          ]
+        }
+      }
+    },
+    "metric_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "input_id",
+        "input_type",
+        "available_at"
+      ],
+      "properties": {
+        "input_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "input_type": {
+          "enum": [
+            "claim",
+            "evidence"
+          ]
+        },
+        "available_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "metric_value": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record_type",
+        "schema_version",
+        "metric_value_id",
+        "metric_id",
+        "value",
+        "unit",
+        "as_of_date",
+        "calculation_rule_version",
+        "input_ids",
+        "inputs",
+        "status"
+      ],
+      "properties": {
+        "record_type": {
+          "const": "metric_value"
+        },
+        "schema_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "metric_value_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "metric_id": {
+          "type": "string",
+          "pattern": "^[A-Z0-9][A-Z0-9_-]+$"
+        },
+        "value": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "as_of_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "calculation_rule_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "input_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/metric_input"
+          },
+          "minItems": 1
+        },
+        "status": {
+          "enum": [
+            "computed",
+            "withheld",
+            "pit_violation",
+            "superseded"
+          ]
+        }
+      }
+    }
+  }
+}

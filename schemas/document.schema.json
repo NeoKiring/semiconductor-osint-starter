@@ -8,6 +8,7 @@
     "schema_version",
     "document_id",
     "source_id",
+    "available_at",
     "fetched_at",
     "content"
   ],
@@ -20,6 +21,11 @@
     },
     "source_id": {
       "type": "string"
+    },
+    "available_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Earliest timestamp at which this document was available to the system."
     },
     "canonical_url": {
       "type": [
@@ -47,6 +53,7 @@
     },
     "content": {
       "type": "object",
+      "additionalProperties": false,
       "required": [
         "mime_type",
         "sha256",
