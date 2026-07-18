@@ -47,7 +47,7 @@ execution:
   profile: "auto"
   reviewer_profile: "auto"
   timeout_seconds: "2400"
-  max_attempts: "2"
+  max_attempts: "3"
 implementation:
   writable_paths:
     - "docs/requirements/USE_CASES.md"
@@ -60,6 +60,9 @@ implementation:
 acceptance_criteria:
   - "Every P0 requirement has a stable ID"
   - "Inputs, outputs, errors, verification, and risk impact are present"
+  - "Governance requirements match AUTONOMY_POLICY.md and governance/risk_policy.json exactly: a true risk factor maps to its defined tier (R2 exception, or R3 prohibition where listed); R1 does not require every factor to be false/clear; pre-registered trusted private task-branch pushes are R1, not R2"
+  - "The catalog covers the Metric capability of the Evidence->Claim->Metric->Signal->Hypothesis pipeline, including metric definition, calculation, versioning, and point-in-time evaluation requirements"
+  - "PIT requirements mandate as-of input filtering by information-availability time, knowledge/publication/vintage timestamps, exclusion of later revisions, and a future-data-leakage test; repeatability alone is insufficient"
 tests:
   commands:
     - "python scripts/verify.py"
