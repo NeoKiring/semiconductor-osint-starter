@@ -182,8 +182,9 @@ schema in `contracts/tasks/`.
   3. Task proceeds to implementation without human approval.
 - **Alternate/error flow:**
   - A `risk_factors` entry matches an R2 boolean or value trigger in `governance/risk_policy.json` (credentials, destructive change, security-boundary change, ambiguous/nonpublic source status, a protected-branch/default-branch/tag/release/deployment remote operation, public exposure, release/deployment, production, autonomy change, etc.) → authorization is withheld pending a narrow human exception. A pre-registered trusted private task-branch push (`remote_operation = trusted_task_branch`) is R1, not R2, per `AUTONOMY_POLICY.md` §2.C, and does not withhold authorization.
-- **Postconditions:** Every implemented Task has a traceable, pre-authorized contract.
-- **Risk tier impact:** R0/R1 by default; R2 whenever a risk factor is true.
+  - A `risk_factors` entry matches an `r3_boolean_triggers` entry in `governance/risk_policy.json` (`authentication_bypass`, `captcha_bypass`, `terms_circumvention`, `impersonation`, `private_account_access`, `personal_tracking`, `stolen_or_leaked_confidential_data`, `provenance_concealment`, `autonomous_trading`) → the Task Contract is refused, not merely withheld. Claude sets `authorization.state = denied` (never `authorized`), and no human approval can convert the factor to R1/R2; the work must be redesigned to remove the R3 factor before a contract can be authorized.
+- **Postconditions:** Every implemented Task has a traceable, pre-authorized contract; no Task with an unresolved R3 factor is ever authorized, regardless of human input.
+- **Risk tier impact:** R0/R1 by default. R2 only when a `risk_factors` entry matches an `r2_boolean_triggers`/`r2_value_triggers` entry in `governance/risk_policy.json` and is resolved by a narrow human exception (a pre-registered trusted private task-branch push, `remote_operation = trusted_task_branch`, is R1, not R2, per `AUTONOMY_POLICY.md` §2.C). R3 — prohibited, not human-approvable — whenever an `r3_boolean_triggers` factor (e.g., `personal_tracking`) is true.
 - **Related requirements:** FR-GOV-001, FR-GOV-002, FR-GOV-003
 
 ## UC-PAR-001 — Run non-overlapping parallel Tasks
@@ -233,5 +234,5 @@ schema in `contracts/tasks/`.
   - Verification fails after merge → merge is rolled back or the next Task is blocked until resolved; this is not a human-approval event unless it triggers an R2 condition.
   - A worker attempts to merge directly from its own worktree → rejected; only the orchestrator merges through the queue.
 - **Postconditions:** Integration branch history reflects one verified Task at a time.
-- **Risk tier impact:** R0/R1 for local merge; remote push, release, deployment, and production remain R2.
+- **Risk tier impact:** R0/R1 for local merge, and R1 (not R2) for a push that satisfies every pre-registered trusted private task-branch condition in `AUTONOMY_POLICY.md` §2.C (`remote_operation = trusted_task_branch`: fingerprint-matched private remote, allowed task-branch pattern, fast-forward only). A push that does not meet all of those conditions, or that targets a protected/default branch, tag, release, or deployment, remains R2; a push that also matches an `r3_boolean_triggers` condition is R3/prohibited.
 - **Related requirements:** FR-INT-001, FR-INT-002

@@ -118,17 +118,30 @@ distinct area codes are used below to avoid collision.
 - R2 trigger: Yes, for any relaxation of the network restriction.
 - Related use cases: UC-SRC-001, UC-ING-001
 
-### NFR-PRIV-001 — No personal or employee tracking; personal data is quarantined
+### NFR-PRIV-001 — Incidental personal or sensitive data is quarantined pending a human exception
 
 - Priority: P0 · Milestone: M0–M12 (cross-cutting)
-- Input: Any collected data element from a qualified source.
-- Output: Personal contact, location, family, health, or private-account data is excluded from storage and from LLM prompts.
-- Normal behavior: Only entity-level investment-research data is retained; unexpected personal data is quarantined on detection.
-- Error behavior: Personal data detected post-ingestion → quarantined and excluded from downstream processing, not silently included.
+- Input: Any collected data element from a qualified source that may incidentally contain personal, sensitive, or non-public individual data (contact, location, family, health, or private-account data) alongside entity-level investment-research data.
+- Output: Personal/sensitive data is excluded from storage and from LLM prompts by default; any instance that is nonetheless captured is quarantined rather than processed further.
+- Normal behavior: Only entity-level investment-research data is retained; unexpected personal/sensitive data is quarantined on detection.
+- Error behavior: Personal/sensitive data detected post-ingestion → quarantined and excluded from downstream processing, not silently included.
 - Verification: `docs/compliance/PERSONAL_DATA_POLICY.md` conformance check; quarantine test.
-- Failure state: Affected record is held in quarantine pending a human exception decision.
-- Risk tier impact: R2 whenever personal/sensitive data is possible or present.
+- Failure state: Affected record is held in quarantine pending a narrow R2 human exception decision (`personal_or_sensitive_data` in `governance/risk_policy.json`); it is never released automatically.
+- Risk tier impact: R2 whenever `personal_or_sensitive_data` is possible or present. This requirement covers incidental/unintended capture only — deliberate tracking of an individual is a distinct, non-authorizable R3 case; see `NFR-PRIV-002`.
 - R2 trigger: Yes.
+- Related use cases: UC-SRC-001, UC-ING-001
+
+### NFR-PRIV-002 — Personal tracking of individuals is prohibited (R3)
+
+- Priority: P0 · Milestone: M0–M12 (cross-cutting)
+- Input: Any proposed collection, correlation, or monitoring activity whose purpose is tracking a specific identifiable individual's movement, behavior, communications, or private-account activity (`personal_tracking` in `governance/risk_policy.json`), as distinct from entity-level (company/security/market) research.
+- Output: The activity is refused outright; no tracking output, record, or partial artifact is created or retained.
+- Normal behavior: Source qualification and ingestion policy reject any source, fetch, or task whose stated or inferable purpose is personal tracking before any data is collected.
+- Error behavior: A `personal_tracking` risk factor evaluating to `true` blocks the Task Contract or in-flight action at authorization time and is never downgraded to an R2 exception, regardless of justification.
+- Verification: `docs/compliance/SOURCE_APPROVAL_POLICY.md` and `docs/compliance/PERSONAL_DATA_POLICY.md` conformance check; `scripts/policy_check.py` deny-rule check.
+- Failure state: N/A — denied action; no partial output is retained pending review.
+- Risk tier impact: R3 — prohibited. Human approval cannot authorize this action, per `AUTONOMY_POLICY.md` §3.
+- R2 trigger: No — cannot be approved even as a narrow exception.
 - Related use cases: UC-SRC-001, UC-ING-001
 
 ### NFR-SCP-001 — No automated trade execution
