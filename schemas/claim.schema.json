@@ -9,6 +9,8 @@
     "claim_id",
     "claim_type",
     "status",
+    "as_of_date",
+    "available_at",
     "evidence_ids"
   ],
   "properties": {
@@ -37,6 +39,15 @@
         "rejected",
         "superseded"
       ]
+    },
+    "as_of_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "available_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp when all information used by this claim was available."
     },
     "evidence_ids": {
       "type": "array",

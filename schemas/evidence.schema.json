@@ -8,6 +8,7 @@
     "schema_version",
     "evidence_id",
     "document_id",
+    "available_at",
     "locator",
     "raw_text",
     "criticality",
@@ -23,6 +24,11 @@
     "document_id": {
       "type": "string"
     },
+    "available_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Information-availability timestamp used for point-in-time filtering."
+    },
     "locator": {
       "type": "object",
       "minProperties": 1
@@ -31,6 +37,10 @@
       "type": "string"
     },
     "normalized_value": {},
+    "normalization_rule_version": {
+      "type": "string",
+      "minLength": 1
+    },
     "unit": {
       "type": [
         "string",
@@ -110,6 +120,14 @@
               "verified_at"
             ],
             "properties": {
+              "verified_by": {
+                "type": "string",
+                "minLength": 1
+              },
+              "verified_at": {
+                "type": "string",
+                "format": "date-time"
+              },
               "methods": {
                 "contains": {
                   "const": "human_review"
@@ -120,5 +138,10 @@
         }
       ]
     }
+  },
+  "dependentRequired": {
+    "normalized_value": [
+      "normalization_rule_version"
+    ]
   }
 }
