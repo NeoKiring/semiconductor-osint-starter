@@ -6,10 +6,20 @@ risk-tier impact, and whether it can trigger an R2 exception, per
 `docs/requirements/README.md`.
 
 ID scheme: `FR-<AREA>-<NNN>`. Areas: SRC (source registry), ING (ingestion /
-Raw Vault), EVD (evidence), CLM (claim), NRM (normalization), SIG (signal),
-HYP (hypothesis), RPT (report), GOV (task governance), REV (independent
-review), INT (local integration). `FR-BOOT-001` (repository diagnostics) is
-already defined in `REQUIREMENTS_INDEX.md` and is not redefined here.
+Raw Vault), EVD (evidence), CLM (claim), NRM (normalization), MET (metric),
+SIG (signal), HYP (hypothesis), RPT (report), GOV (task governance), REV
+(independent review), INT (local integration). `FR-BOOT-001` (repository
+diagnostics) is already defined in `REQUIREMENTS_INDEX.md` and is not
+redefined here.
+
+The Metric capability (`MET`) is the third stage of the
+`Evidence -> Claim -> Metric -> Signal -> Hypothesis` pipeline referenced in
+`docs/architecture/DOMAIN_RELATIONSHIPS.md`. Its machine-readable schema
+(`schemas/metric.schema.json`) is not yet defined — that is tracked under
+`contracts/tasks/TASK-0104-schema-baseline.yaml` — so the requirements below
+describe the capability's contract ahead of that schema work, consistent with
+how `docs/architecture/DOMAIN_RELATIONSHIPS.md` documents `metrics.yaml`
+concepts before the machine-readable file is populated.
 
 Field values reference `schemas/*.schema.json`, `AUTONOMY_POLICY.md`, and
 `SECURITY_BOUNDARY.md` for enum and boundary definitions.
@@ -208,6 +218,65 @@ Field values reference `schemas/*.schema.json`, `AUTONOMY_POLICY.md`, and
 - R2 trigger: No.
 - Related use cases: UC-NRM-001
 
+## Metric
+
+The Metric capability sits between Claim and Signal in the
+`Evidence -> Claim -> Metric -> Signal -> Hypothesis` pipeline: it derives a
+versioned, point-in-time-safe numeric value from one or more Claims/Evidence,
+so that a Signal never computes its own ad hoc arithmetic over raw Claims.
+
+### FR-MET-001 — Define a Metric with a stable identifier and calculation rule
+
+- Priority: P0 · Milestone: M5
+- Input: Metric name/definition, `calculation_rule_version`, unit, and the Claim/Evidence input fields it derives from.
+- Output: A `MetricDefinition` record with `metric_id`, `definition`, `calculation_rule_version`, `unit`, `status = draft` or later.
+- Normal behavior: A Metric cannot be created without a stated calculation rule and at least one referenced Claim/Evidence input field.
+- Error behavior: A definition missing its calculation rule or input reference is rejected at creation, not stored partially.
+- Verification: `MetricDefinition` schema validation (planned `schemas/metric.schema.json`, tracked under `TASK-0104-schema-baseline.yaml`); terminology check against `docs/architecture/DOMAIN_RELATIONSHIPS.md`.
+- Failure state: No `MetricDefinition` record exists until required fields are complete.
+- Risk tier impact: R0/R1.
+- R2 trigger: No.
+- Related use cases: UC-MET-001
+
+### FR-MET-002 — Calculate Metric values deterministically from Claims/Evidence
+
+- Priority: P0 · Milestone: M5
+- Input: `MetricDefinition`; the referenced Claim(s)/Evidence `normalized_value`(s); `calculation_rule_version`.
+- Output: A `MetricValue` with `metric_id`, `value`, `unit`, `as_of_date`, `calculation_rule_version`, `input_ids`.
+- Normal behavior: The same inputs and the same `calculation_rule_version` always produce the same `value` — rule-based, non-LLM arithmetic only, the same invariant as `FR-NRM-001`/`NFR-DET-001`.
+- Error behavior: A required input Claim/Evidence is missing, below the Metric's minimum verification threshold, or has no `normalized_value` → the `MetricValue` is not computed; the gap is recorded, never interpolated or estimated silently.
+- Verification: Golden-fixture regression test (`fixtures/golden`); repeated-run diff, same pattern as `NFR-DET-001`.
+- Failure state: No `MetricValue` is persisted for the unresolved `as_of_date`; upstream Claim/Evidence remain unchanged.
+- Risk tier impact: R0/R1.
+- R2 trigger: No.
+- Related use cases: UC-MET-001
+
+### FR-MET-003 — Version every Metric calculation-rule change
+
+- Priority: P0 · Milestone: M5
+- Input: A change to a `MetricDefinition`'s calculation logic (formula, input mapping, unit conversion).
+- Output: A new `calculation_rule_version` value; prior `MetricValue` records retain the `calculation_rule_version` they were computed under.
+- Normal behavior: Changing how a Metric is calculated never rewrites previously published `MetricValue` records in place; it produces a new version lineage instead.
+- Error behavior: An in-place edit of a `MetricValue.value` without a corresponding `calculation_rule_version` bump is rejected, mirroring `NFR-IMM-001`/`NFR-PIT-001`.
+- Verification: Version-lineage test comparing `MetricValue` history across rule versions; `scripts/verify.py` repeated-run diff.
+- Failure state: `MetricValue` history remains append-only; the offending write is refused.
+- Risk tier impact: R0/R1; forcing a retroactive rewrite of a published `MetricValue` is `destructive_change` (R2).
+- R2 trigger: Yes, only for an explicit, justified retroactive-correction exception.
+- Related use cases: UC-MET-001
+
+### FR-MET-004 — Evaluate Metrics point-in-time using only information available as of the evaluation date
+
+- Priority: P0 · Milestone: M5
+- Input: A `MetricValue` request for a given `as_of_date`; the Claim/Evidence inputs available at that date, each carrying an information-availability (publication/knowledge/vintage) timestamp.
+- Output: A `MetricValue` computed only from inputs whose availability timestamp is on or before `as_of_date`; later-arriving or later-revised inputs are excluded.
+- Normal behavior: Inputs are filtered by information-availability time before calculation, not by the input's own subject/reporting period; a later revision of an input becomes a new, separately timestamped record rather than mutating the value already used for a past `as_of_date`.
+- Error behavior: A calculation that used an input whose availability timestamp is after `as_of_date` (future-data leakage) fails the PIT check and is rejected/flagged, never silently included.
+- Verification: `NFR-PIT-001`/`NFR-PIT-002` PIT regression test against a frozen fixture snapshot, including a dedicated future-data-leakage test asserting that recomputation with a later snapshot does not change a past `as_of_date` `MetricValue`.
+- Failure state: `MetricValue` for the affected `as_of_date` is withheld/flagged pending correction; earlier valid `MetricValue`s are unaffected.
+- Risk tier impact: R0/R1.
+- R2 trigger: No.
+- Related use cases: UC-MET-001
+
 ## Signal
 
 ### FR-SIG-001 — Define a Signal with a falsifiable causal hypothesis
@@ -330,16 +399,16 @@ Field values reference `schemas/*.schema.json`, `AUTONOMY_POLICY.md`, and
 - Verification: `scripts/orchestration_check.py`; `python scripts/parallel_orchestrator.py validate`.
 - Failure state: Task remains unauthorized and does not enter a Wave.
 - Risk tier impact: Determined per-task by `risk_factors`.
-- R2 trigger: Yes, if any `risk_factors` entry is true.
+- R2 trigger: Yes, only if a `risk_factors` entry matches an R2 boolean or value trigger defined in `governance/risk_policy.json` (e.g. `credentials_required`, `destructive_change`, or `remote_operation` in `{protected_branch, default_branch, tag, release, deployment}`). A pre-registered trusted private task-branch push (`remote_operation = trusted_task_branch`) is R1 per `AUTONOMY_POLICY.md` §2.C and does not trigger R2.
 - Related use cases: UC-GOV-001
 
 ### FR-GOV-002 — Authorize R0/R1 tasks without human approval
 
 - Priority: P0 · Milestone: M1
-- Input: Task Contract with all `risk_factors` false/clear and `risk.tier` in `{R0, R1}`.
+- Input: Task Contract with `risk.tier` in `{R0, R1}` per `governance/risk_policy.json`. For R1 this does not require every `risk_factors` entry to be false/clear — e.g. a pre-registered trusted private task-branch push (`remote_operation = trusted_task_branch`) is R1, not R2, even though `remote_operation` is not `none`.
 - Output: `authorization.mode = ai_autonomous`, `authorization.state = authorized`.
 - Normal behavior: Claude authorizes the task directly; no human approval step is inserted.
-- Error behavior: A task with any true risk factor is never auto-authorized.
+- Error behavior: A task with a `risk_factors` entry matching an R2/R3 trigger in `governance/risk_policy.json` is never auto-authorized.
 - Verification: `python scripts/parallel_orchestrator.py validate`; `AUTONOMY_POLICY.md` conformance test.
 - Failure state: Task stays in `pending`/unauthorized state.
 - Risk tier impact: R0/R1 by definition.
@@ -349,7 +418,7 @@ Field values reference `schemas/*.schema.json`, `AUTONOMY_POLICY.md`, and
 ### FR-GOV-003 — Escalate R2 conditions to a narrow human exception
 
 - Priority: P0 · Milestone: M1
-- Input: Task Contract or in-flight action with a true R2 `risk_factors` entry (e.g., `credentials_required`, `destructive_change`, `remote_operation != none`, `release_or_deployment`).
+- Input: Task Contract or in-flight action with a `risk_factors` entry matching an R2 boolean trigger (e.g., `credentials_required`, `destructive_change`, `release_or_deployment`) or R2 value trigger (e.g., `source_public_status = ambiguous`, `remote_operation` in `{protected_branch, default_branch, tag, release, deployment}`) per `governance/risk_policy.json`. `remote_operation = trusted_task_branch` is explicitly excluded — it is R1, not R2, per `AUTONOMY_POLICY.md` §2.C.
 - Output: An R2 exception record; unrelated R0/R1 work continues unaffected.
 - Normal behavior: Only the specific R2 action is blocked pending human decision; the rest of the DAG proceeds.
 - Error behavior: Treating an R2 condition as R0/R1 (misclassification) is a policy violation caught by validation, not a silent pass-through.
@@ -412,7 +481,7 @@ Field values reference `schemas/*.schema.json`, `AUTONOMY_POLICY.md`, and
 - Verification: `python scripts/parallel_orchestrator.py status --plan <PLAN>`; merge-order audit.
 - Failure state: Out-of-order or concurrent merge attempt is refused; queue order is preserved.
 - Risk tier impact: R0/R1 for local merge.
-- R2 trigger: No (remote push/release remain separately gated as R2).
+- R2 trigger: No for local merge and for a push to a pre-registered trusted private task branch (R1 per `AUTONOMY_POLICY.md` §2.C). Pushing to, or changing, a protected/default branch, tag, release, or deployment remains R2 per `governance/risk_policy.json`.
 - Related use cases: UC-INT-001
 
 ### FR-INT-002 — Re-run deterministic verification on every merge

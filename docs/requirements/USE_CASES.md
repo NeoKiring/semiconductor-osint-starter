@@ -6,8 +6,13 @@ states actor, goal, preconditions, main flow, alternate/error flow,
 postconditions, risk-tier impact, and the functional requirements it drives.
 
 Entity vocabulary follows `schemas/*.schema.json`: Source, Document, Evidence,
-Claim, Signal, Hypothesis, review-result. Governance vocabulary follows
-`AUTONOMY_POLICY.md` and the Task Contract schema in `contracts/tasks/`.
+Claim, Signal, Hypothesis, review-result. It also includes Metric, the third
+stage of the `Evidence -> Claim -> Metric -> Signal -> Hypothesis` pipeline
+documented in `docs/architecture/DOMAIN_RELATIONSHIPS.md`, whose
+machine-readable schema (`schemas/metric.schema.json`) is tracked under
+`contracts/tasks/TASK-0104-schema-baseline.yaml` and is not yet defined.
+Governance vocabulary follows `AUTONOMY_POLICY.md` and the Task Contract
+schema in `contracts/tasks/`.
 
 ---
 
@@ -98,6 +103,24 @@ Claim, Signal, Hypothesis, review-result. Governance vocabulary follows
 - **Risk tier impact:** R0/R1.
 - **Related requirements:** FR-NRM-001, FR-NRM-002
 
+## UC-MET-001 — Define and calculate a Metric from Claims/Evidence
+
+- **Actor:** Metric calculation process (deterministic, non-LLM), Analyst (definition review)
+- **Goal:** Produce a versioned, point-in-time-safe Metric value derived from qualified Claims/Evidence, completing the `Evidence -> Claim -> Metric -> Signal -> Hypothesis` pipeline.
+- **Trigger:** A `MetricDefinition` references sufficient Claim/Evidence inputs for a given `as_of_date`.
+- **Preconditions:** `MetricDefinition` exists with a calculation rule and referenced input fields; the required Claim/Evidence inputs have `normalized_value`s.
+- **Main flow:**
+  1. `MetricDefinition` is created with `metric_id`, calculation rule, `calculation_rule_version`, and referenced Claim/Evidence input fields.
+  2. Inputs available as of the `as_of_date` (filtered by information-availability timestamp, not subject/reporting period) are selected.
+  3. `MetricValue` is computed deterministically and persisted with `as_of_date`, `calculation_rule_version`, and `input_ids`.
+- **Alternate/error flow:**
+  - A required input is missing, unverified, or unnormalized → `MetricValue` is not computed; the gap is recorded, not interpolated.
+  - An input's information-availability timestamp is after `as_of_date` → excluded as future-data leakage; if already used, the `MetricValue` is flagged as a PIT violation per `NFR-PIT-001`/`NFR-PIT-002`.
+  - The calculation rule changes → a new `calculation_rule_version` is created; prior `MetricValue`s are retained unchanged.
+- **Postconditions:** Every `MetricValue` is reproducible from its recorded inputs and rule version, and traceable back to its Claim/Evidence, without using information unavailable as of its `as_of_date`.
+- **Risk tier impact:** R0/R1. Forcing a retroactive rewrite of a published `MetricValue` is `destructive_change` (R2).
+- **Related requirements:** FR-MET-001, FR-MET-002, FR-MET-003, FR-MET-004
+
 ## UC-SIG-001 — Define and promote a Supporting Signal
 
 - **Actor:** Signal researcher (AI-assisted), Claude (lifecycle gate)
@@ -158,7 +181,7 @@ Claim, Signal, Hypothesis, review-result. Governance vocabulary follows
   2. Claude sets `authorization.mode = ai_autonomous` and `state = authorized` for R0/R1 tasks.
   3. Task proceeds to implementation without human approval.
 - **Alternate/error flow:**
-  - Any `risk_factors` entry indicates an R2 condition (credentials, destructive change, remote operation, public exposure, release/deployment, production, autonomy change, etc.) → authorization is withheld pending a narrow human exception.
+  - A `risk_factors` entry matches an R2 boolean or value trigger in `governance/risk_policy.json` (credentials, destructive change, security-boundary change, ambiguous/nonpublic source status, a protected-branch/default-branch/tag/release/deployment remote operation, public exposure, release/deployment, production, autonomy change, etc.) → authorization is withheld pending a narrow human exception. A pre-registered trusted private task-branch push (`remote_operation = trusted_task_branch`) is R1, not R2, per `AUTONOMY_POLICY.md` §2.C, and does not withhold authorization.
 - **Postconditions:** Every implemented Task has a traceable, pre-authorized contract.
 - **Risk tier impact:** R0/R1 by default; R2 whenever a risk factor is true.
 - **Related requirements:** FR-GOV-001, FR-GOV-002, FR-GOV-003

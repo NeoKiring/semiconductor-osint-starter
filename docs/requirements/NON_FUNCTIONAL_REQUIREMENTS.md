@@ -27,18 +27,31 @@ distinct area codes are used below to avoid collision.
 - R2 trigger: Yes, only for an explicit, justified destructive exception.
 - Related use cases: UC-ING-001
 
-### NFR-PIT-001 — Point-in-time integrity is maintained
+### NFR-PIT-001 — Point-in-time integrity is maintained via as-of information-availability filtering
 
 - Priority: P0 · Milestone: M0–M12 (cross-cutting)
-- Input: Any derived value (Claim, Signal, normalized Evidence) computed "as of" a date.
-- Output: The value, once published for a given as-of date, does not change when recomputed later against the same inputs.
-- Normal behavior: Derived values are versioned/dated so that historical as-of views remain stable even as new data arrives.
-- Error behavior: A derived value silently changes for a past as-of date without a recorded correction/supersession → treated as a PIT violation.
-- Verification: PIT regression test comparing recomputation against a frozen fixture snapshot.
-- Failure state: Recomputation mismatch blocks promotion of the derived value until reconciled.
+- Input: Any derived value (Claim, Metric, Signal, normalized Evidence) computed "as of" a date, together with the information-availability (publication/knowledge/vintage) timestamp of each of its inputs.
+- Output: The value is computed using only inputs whose information-availability timestamp is on or before the `as_of_date`; the `as_of_date` and each contributing input's availability timestamp are recorded alongside the value.
+- Normal behavior: Inputs are filtered by information-availability time — not by the input's subject/reporting period — before computation. A later revision of an input is stored as a new, separately timestamped record; it is excluded from, and never overwrites, a value already published for an earlier `as_of_date`.
+- Error behavior: A computation that used an input with an availability timestamp after its `as_of_date`, or a later input revision that arrived after that date, is a PIT violation and is rejected/flagged — not silently included or corrected in place.
+- Verification: PIT regression test comparing recomputation against a frozen fixture snapshot, plus the dedicated future-data-leakage test required by `NFR-PIT-002`. Repeatability of output under identical, unchanged inputs (see `NFR-DET-001`) is necessary but **not sufficient** on its own to demonstrate PIT-safety, since a repeatable computation can still leak future information if the same (already-leaked) input set is reused on every run.
+- Failure state: Recomputation mismatch or detected leakage blocks promotion of the derived value until reconciled.
 - Risk tier impact: R0/R1.
 - R2 trigger: No.
-- Related use cases: UC-EVD-001, UC-NRM-001, UC-SIG-001
+- Related use cases: UC-EVD-001, UC-NRM-001, UC-MET-001, UC-SIG-001
+
+### NFR-PIT-002 — A future-data-leakage test is required for every PIT-sensitive computation
+
+- Priority: P0 · Milestone: M0–M12 (cross-cutting)
+- Input: A PIT-sensitive computation (Claim status, Metric value, Signal evaluation, Hypothesis probability update) and a fixture snapshot containing inputs both before and after a chosen `as_of_date`.
+- Output: A passing test result demonstrating that recomputing the value for the earlier `as_of_date` is unaffected by inputs whose information-availability timestamp is after that date.
+- Normal behavior: The test constructs at least one input that only becomes available after `as_of_date` and asserts it is excluded from the `as_of_date` computation. This test is required in addition to, not as a substitute for, repeated-run determinism checks (`NFR-DET-001`).
+- Error behavior: A PIT-sensitive computation that has only a repeatability test (same output on re-run with an unchanged input set) and no future-data-leakage test does not satisfy this requirement and is treated as an incomplete implementation.
+- Verification: `fixtures/golden` future-data-leakage fixture; `scripts/verify.py` regression suite.
+- Failure state: The PIT-sensitive computation is blocked from promotion/merge until a leakage test exists and passes.
+- Risk tier impact: R0/R1.
+- R2 trigger: No.
+- Related use cases: UC-EVD-001, UC-NRM-001, UC-MET-001, UC-SIG-001, UC-HYP-001
 
 ### NFR-DET-001 — Numeric processing is deterministic and reproducible
 
