@@ -1,7 +1,7 @@
 requirement_id,requirement_type,title,priority,milestone,related_use_cases,verification,risk_tier_impact,r2_trigger,source_document
 FR-SRC-001,functional,Register a candidate source,P0,M2,UC-SRC-001,schemas/source.schema.json validation; scripts/policy_check.py,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
 FR-SRC-002,functional,Record an AI source-qualification decision,P0,M2,UC-SRC-001,docs/compliance/SOURCE_APPROVAL_POLICY.md rule check; scripts/policy_check.py,R0/R1,Yes,FUNCTIONAL_REQUIREMENTS.md
-FR-SRC-003,functional,Deny use of a suspended or terms-prohibited source,P0,M2,UC-SRC-001,scripts/policy_check.py; ingestion pre-check test,R2 (classification); R0/R1 (enforcement),Yes,FUNCTIONAL_REQUIREMENTS.md
+FR-SRC-003,functional,Deny use of a suspended or terms-prohibited source,P0,M2,UC-SRC-001,scripts/policy_check.py; ingestion pre-check test,R2,Yes,FUNCTIONAL_REQUIREMENTS.md
 FR-ING-001,functional,Import a document into the immutable Raw Vault,P0,M2,UC-ING-001,schemas/document.schema.json validation; hash recomputation test,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
 FR-ING-002,functional,Compute and record a content hash for every document,P0,M2,UC-ING-001,Hash recomputation against Raw Vault content; scripts/verify.py,R0/R1,No,FUNCTIONAL_REQUIREMENTS.md
 FR-ING-003,functional,Prevent duplicate or overwritten Raw Vault content,P0,M2,UC-ING-001,Duplicate-import test; scripts/orchestration_check.py,R0/R1,Yes,FUNCTIONAL_REQUIREMENTS.md
