@@ -119,6 +119,68 @@ class ResumeDecisionTests(unittest.TestCase):
         )
         self.assertFalse(decide_resume(state, 2).should_execute)
 
+    def test_post_merge_verification_failure_requires_explicit_recovery(self) -> None:
+        state = TaskRuntimeState(
+            "T",
+            state="verification_failed",
+            stage="integration",
+            attempts=0,
+            merge_commit="def456",
+        )
+
+        decision = decide_resume(state, 2)
+
+        self.assertFalse(decision.should_execute)
+        self.assertIsNone(decision.stage)
+        self.assertIn("explicit recovery", decision.reason)
+        self.assertEqual(state.merge_commit, "def456")
+
+    def test_integration_verification_failure_without_merge_commit_is_not_resumed(self) -> None:
+        state = TaskRuntimeState(
+            "T",
+            state="verification_failed",
+            stage="integration",
+            attempts=0,
+        )
+
+        decision = decide_resume(state, 2)
+
+        self.assertFalse(decision.should_execute)
+        self.assertIsNone(decision.stage)
+
+    def test_verification_failure_with_merge_commit_is_not_resumed(self) -> None:
+        state = TaskRuntimeState(
+            "T",
+            state="verification_failed",
+            stage="implementation",
+            attempts=0,
+            merge_commit="def456",
+        )
+
+        decision = decide_resume(state, 2)
+
+        self.assertFalse(decision.should_execute)
+        self.assertIsNone(decision.stage)
+
+    def test_pre_commit_verification_failure_resume_is_bounded(self) -> None:
+        state = TaskRuntimeState(
+            "T",
+            state="verification_failed",
+            stage="implementation",
+            attempts=1,
+        )
+
+        decision = decide_resume(state, 2)
+
+        self.assertTrue(decision.should_execute)
+        self.assertEqual(decision.stage, "implementation")
+
+        state.attempts = 2
+        bounded = decide_resume(state, 2)
+        self.assertFalse(bounded.should_execute)
+        self.assertIsNone(bounded.stage)
+        self.assertIn("limit reached", bounded.reason)
+
     def test_changes_required_returns_to_implementation_not_review(self) -> None:
         state = TaskRuntimeState(
             "T",

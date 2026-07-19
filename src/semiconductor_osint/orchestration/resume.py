@@ -28,6 +28,16 @@ def decide_resume(state: TaskRuntimeState, max_attempts: int) -> ResumeDecision:
 
     if state.state == "closed":
         return ResumeDecision(None, False, "task is closed")
+
+    if state.state == "verification_failed" and (
+        state.stage == "integration" or state.merge_commit is not None
+    ):
+        return ResumeDecision(
+            None,
+            False,
+            "post-merge verification failure requires explicit recovery",
+        )
+
     if state.state in {"approved", "integrating", "integration_conflict"}:
         if state.state == "approved":
             return ResumeDecision("integration", True, "approved implementation awaits integration")
