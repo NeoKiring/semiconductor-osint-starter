@@ -45,7 +45,7 @@
     ]
   },
   "full_verify_command": [
-   "python",
+   "C:\\Users\\nomak\\Desktop\\Git\\12_OSINT投資インテリジェンス\\V1.2.2\\semiconductor-osint-starter\\.venv\\Scripts\\python.exe",
    "scripts/verify.py"
   ]
 }

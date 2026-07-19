@@ -122,10 +122,16 @@
           ]
         },
         "qualified_by": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "qualified_at": {
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "format": "date-time"
         },
         "next_review_at": {
@@ -141,7 +147,45 @@
             "null"
           ]
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "decision_status": {
+                "const": "qualified"
+              }
+            },
+            "required": [
+              "decision_status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "qualified_by": {
+                "type": "string",
+                "minLength": 1
+              },
+              "qualified_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "public_access_status": {
+                "const": "public"
+              },
+              "terms_status": {
+                "enum": [
+                  "clear",
+                  "not_applicable"
+                ]
+              },
+              "personal_data_risk": {
+                "const": "none"
+              }
+            }
+          }
+        }
+      ]
     },
     "notes": {
       "type": "array",
@@ -149,5 +193,59 @@
         "type": "string"
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "candidate"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "qualification": {
+            "properties": {
+              "decision_status": {
+                "enum": [
+                  "pending",
+                  "denied"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "qualified_manual",
+              "qualified_automated"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "qualification": {
+            "properties": {
+              "decision_status": {
+                "const": "qualified"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }
