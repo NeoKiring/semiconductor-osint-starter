@@ -1,14 +1,16 @@
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from pathlib import Path
 import json
 import subprocess
-from typing import Iterable
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
 
+from .attempt_logs import deduplicate_log_paths
 from .execution import run_agent, run_test_commands, worktree_environment
-from .models import PlanSpec, TaskRuntimeState, TaskSpec
+from .models import PlanSpec, Route, TaskRuntimeState, TaskSpec
 from .planner import build_waves, load_tasks, validate_plan
+from .provider_errors import ProviderErrorCategory, classify_agent_failure
+from .resume import decide_resume
 from .routing import load_routing, route_task
 from .state import StateStore
 from .worktrees import WorktreeManager, git
@@ -29,7 +31,12 @@ _REVIEW_REQUIRED_FIELDS = {
     "security_ok": bool,
     "pit_ok": bool,
 }
-_REVIEW_VERDICTS = {"approved", "approved_with_non_blocking_findings", "changes_required", "rejected"}
+_REVIEW_VERDICTS = {
+    "approved",
+    "approved_with_non_blocking_findings",
+    "changes_required",
+    "rejected",
+}
 
 
 def _review_verdict(final_path: Path, task_id: str) -> str:
@@ -50,6 +57,20 @@ def _review_verdict(final_path: Path, task_id: str) -> str:
     return result["verdict"]
 
 
+def _captured_text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def _result_present(path: Path) -> bool:
+    try:
+        return path.is_file() and path.stat().st_size > 0
+    except OSError:
+        return False
+
+
 class ParallelScheduler:
     def __init__(self, root: Path, plan: PlanSpec) -> None:
         self.root = root
@@ -58,11 +79,15 @@ class ParallelScheduler:
         self.routing = load_routing(root)
         self.policy = json.loads((root / "orchestration/policy.json").read_text(encoding="utf-8"))
         self.store = StateStore(root, plan.plan_id)
-        self.manager = WorktreeManager(root, plan.plan_id, plan.integration_branch, self.policy["worktree_parent_name"])
+        self.manager = WorktreeManager(
+            root, plan.plan_id, plan.integration_branch, self.policy["worktree_parent_name"]
+        )
         self.waves = build_waves(root, plan, self.tasks)
 
     def validate(self) -> list[str]:
-        return [f"{i.severity}: {i.message}" for i in validate_plan(self.root, self.plan, self.tasks)]
+        return [
+            f"{i.severity}: {i.message}" for i in validate_plan(self.root, self.plan, self.tasks)
+        ]
 
     def describe(self) -> list[dict]:
         output = []
@@ -71,53 +96,116 @@ class ParallelScheduler:
             for task_id in wave:
                 task = self.tasks[task_id]
                 route = route_task(task, self.routing)
-                tasks.append({
-                    "task_id": task_id,
-                    "implementation": route.implementation_profile,
-                    "review": route.reviewer_profile,
-                    "writable_paths": task.writable_paths,
-                    "exclusive_resources": task.exclusive_resources,
-                })
+                tasks.append(
+                    {
+                        "task_id": task_id,
+                        "implementation": route.implementation_profile,
+                        "review": route.reviewer_profile,
+                        "writable_paths": task.writable_paths,
+                        "exclusive_resources": task.exclusive_resources,
+                    }
+                )
             output.append({"wave": index, "tasks": tasks})
+        return output
+
+    def resume_decisions(self) -> list[dict[str, object]]:
+        output: list[dict[str, object]] = []
+        for task_id in self.plan.task_ids:
+            state = self.store.load(task_id)
+            decision = decide_resume(state, self.tasks[task_id].max_attempts)
+            output.append(
+                {
+                    "task_id": task_id,
+                    "state": state.state,
+                    "stage": decision.stage,
+                    "should_execute": decision.should_execute,
+                    "reason": decision.reason,
+                }
+            )
         return output
 
     def _scope_check(self, task: TaskSpec, worktree: Path, base_commit: str) -> list[str]:
         cp = git(worktree, "diff", "--name-only", base_commit, "--")
         changed = [line.strip() for line in cp.stdout.splitlines() if line.strip()]
         from fnmatch import fnmatch
-        violations = [p for p in changed if not any(fnmatch(p, rule) or p == rule.rstrip("/**") for rule in task.writable_paths)]
+
+        violations = [
+            p
+            for p in changed
+            if not any(
+                fnmatch(p, rule) or p == rule.removesuffix("/**")
+                for rule in task.writable_paths
+            )
+        ]
         return violations
 
-    def _implement_one(self, task_id: str, wave_index: int, base_commit: str, dry_run: bool) -> TaskRuntimeState:
+    def _implement_one(
+        self, task_id: str, wave_index: int, base_commit: str, dry_run: bool
+    ) -> TaskRuntimeState:
         task = self.tasks[task_id]
         state = self.store.load(task_id)
-        if state.state == "closed":
-            # PLAN-0002 bootstrap (PLAN-0001 remediation): never re-execute a closed Task.
+        decision = decide_resume(state, task.max_attempts)
+        if not decision.should_execute:
             return state
         route = route_task(task, self.routing)
         state.wave = wave_index
         state.implementation_profile = route.implementation_profile
         state.reviewer_profile = route.reviewer_profile
-        state.base_commit = base_commit
+        if decision.stage == "implementation" and not state.base_commit:
+            state.base_commit = base_commit
+        task_base_commit = state.base_commit or base_commit
         if dry_run:
             state.state = "ready"
             self.store.save(state)
             return state
 
-        paths = self.manager.create_task(task_id, base_commit)
+        if decision.stage == "integration":
+            return state
+
+        if decision.stage == "review":
+            worktree = Path(state.worktree) if state.worktree else self.manager.task_path(task_id)
+            if not worktree.is_dir():
+                state.errors.append("review resume worktree is unavailable")
+                self.store.save(state)
+                return state
+            state.attempts += 1
+            return self._review_one(task, state, route, worktree, task_base_commit)
+
+        paths = self.manager.create_task(task_id, task_base_commit)
         state.worktree = str(paths.task)
         state.branch = paths.task_branch
         state.state = "worktree_created"
         self.store.save(state)
 
         state.state = "implementing"
+        state.stage = "implementation"
+        state.last_error_category = None
         state.attempts += 1
         self.store.save(state)
-        result = run_agent(self.root, self.plan.plan_id, task, route, paths.task, "implementation", base_commit)
-        state.logs += [str(result.stdout_path), str(result.stderr_path)]
+        result = run_agent(
+            self.root,
+            self.plan.plan_id,
+            task,
+            route,
+            paths.task,
+            "implementation",
+            task_base_commit,
+        )
+        state.logs = deduplicate_log_paths(
+            state.logs, (result.stdout_path, result.stderr_path, result.final_path)
+        )
         if result.returncode:
             state.state = "implementation_failed"
             state.errors.append(f"implementation exit {result.returncode}")
+            category = classify_agent_failure(
+                result.returncode,
+                _captured_text(result.stdout_path),
+                _captured_text(result.stderr_path),
+                _result_present(result.final_path),
+            )
+            state.last_error_category = (
+                category or ProviderErrorCategory.UNKNOWN_AGENT_FAILURE
+            ).value
             self.store.save(state)
             return state
 
@@ -128,10 +216,11 @@ class ParallelScheduler:
         if failed:
             state.state = "verification_failed"
             state.errors.append("Task tests failed: " + "; ".join(failed))
+            state.last_error_category = ProviderErrorCategory.DETERMINISTIC_TEST_FAILURE.value
             self.store.save(state)
             return state
 
-        violations = self._scope_check(task, paths.task, base_commit)
+        violations = self._scope_check(task, paths.task, task_base_commit)
         if violations:
             state.state = "scope_violation"
             state.errors += violations
@@ -143,15 +232,41 @@ class ParallelScheduler:
             git(paths.task, "commit", "-m", f"{task.task_id}: {task.title}")
         state.implementation_commit = git(paths.task, "rev-parse", "HEAD").stdout.strip()
         state.state = "review_pending"
+        state.stage = "review"
         self.store.save(state)
 
+        return self._review_one(task, state, route, paths.task, task_base_commit)
+
+    def _review_one(
+        self,
+        task: TaskSpec,
+        state: TaskRuntimeState,
+        route: Route,
+        worktree: Path,
+        base_commit: str,
+    ) -> TaskRuntimeState:
         state.state = "reviewing"
+        state.stage = "review"
+        state.last_error_category = None
         self.store.save(state)
-        review = run_agent(self.root, self.plan.plan_id, task, route, paths.task, "review", base_commit)
-        state.logs += [str(review.stdout_path), str(review.stderr_path), str(review.final_path)]
+        review = run_agent(
+            self.root, self.plan.plan_id, task, route, worktree, "review", base_commit
+        )
+        state.logs = deduplicate_log_paths(
+            state.logs, (review.stdout_path, review.stderr_path, review.final_path)
+        )
         if review.returncode:
             state.state = "review_failed"
             state.errors.append(f"review exit {review.returncode}")
+            category = classify_agent_failure(
+                review.returncode,
+                _captured_text(review.stdout_path),
+                _captured_text(review.stderr_path),
+                _result_present(review.final_path),
+            )
+            state.last_error_category = (
+                category or ProviderErrorCategory.UNKNOWN_AGENT_FAILURE
+            ).value
             self.store.save(state)
             return state
         try:
@@ -159,10 +274,16 @@ class ParallelScheduler:
         except Exception as exc:
             state.state = "review_failed"
             state.errors.append(f"invalid review result: {exc}")
+            state.last_error_category = ProviderErrorCategory.INVALID_STRUCTURED_OUTPUT.value
             self.store.save(state)
             return state
         state.verdict = verdict
         state.state = "approved" if verdict.startswith("approved") else "changes_requested"
+        state.last_error_category = (
+            ProviderErrorCategory.REVIEW_CHANGES_REQUIRED.value
+            if verdict == "changes_required"
+            else None
+        )
         self.store.save(state)
         return state
 
@@ -172,14 +293,19 @@ class ParallelScheduler:
             return state
         integration = self.manager.integration_path
         state.state = "integrating"
+        state.stage = "integration"
         self.store.save(state)
-        cp = git(integration, "merge", "--no-ff", state.branch, "-m", f"Integrate {task_id}", check=False)
+        cp = git(
+            integration, "merge", "--no-ff", state.branch, "-m", f"Integrate {task_id}", check=False
+        )
         if cp.returncode:
             git(integration, "merge", "--abort", check=False)
             state.state = "integration_conflict"
             state.errors.append(cp.stderr.strip())
             self.store.save(state)
             return state
+        state.merge_commit = git(integration, "rev-parse", "HEAD").stdout.strip()
+        self.store.save(state)
         verify = subprocess.run(
             self.policy["full_verify_command"],
             cwd=integration,
@@ -193,6 +319,8 @@ class ParallelScheduler:
             self.store.save(state)
             return state
         state.state = "closed"
+        state.stage = None
+        state.last_error_category = None
         self.store.save(state)
         self.manager.remove_task(task_id)
         return state
@@ -204,11 +332,17 @@ class ParallelScheduler:
         integration = self.manager.ensure_integration(self.plan.base_ref) if not dry_run else None
         all_states: list[TaskRuntimeState] = []
         for wave_index, wave in enumerate(self.waves, start=1):
-            base_commit = self.plan.base_ref if dry_run else git(integration, "rev-parse", "HEAD").stdout.strip()
+            base_commit = (
+                self.plan.base_ref
+                if dry_run
+                else git(integration, "rev-parse", "HEAD").stdout.strip()
+            )
             workers = min(len(wave), self.plan.max_parallel, self.policy["default_max_parallel"])
             with ThreadPoolExecutor(max_workers=workers) as pool:
                 futures = {
-                    pool.submit(self._implement_one, task_id, wave_index, base_commit, dry_run): task_id
+                    pool.submit(
+                        self._implement_one, task_id, wave_index, base_commit, dry_run
+                    ): task_id
                     for task_id in wave
                 }
                 wave_states = [future.result() for future in as_completed(futures)]
