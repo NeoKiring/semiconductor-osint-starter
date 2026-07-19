@@ -36,6 +36,15 @@ def _contract_text(task: TaskSpec) -> str:
         return f"(contract file unavailable: {task.contract_path.as_posix()})"
 
 
+def worktree_environment(worktree: Path) -> dict[str, str]:
+    """Return an environment that imports the target worktree before any install."""
+    environment = os.environ.copy()
+    source = str(worktree / "src")
+    inherited = environment.get("PYTHONPATH")
+    environment["PYTHONPATH"] = source if not inherited else os.pathsep.join((source, inherited))
+    return environment
+
+
 def _prompt(task: TaskSpec, stage: str, base_commit: str) -> str:
     contract = _contract_text(task)
     if stage == "implementation":
@@ -98,14 +107,27 @@ def run_agent(root: Path, plan_id: str, task: TaskSpec, route: Route, worktree: 
 
     started = time.monotonic()
     with stdout_path.open("w", encoding="utf-8") as out, stderr_path.open("w", encoding="utf-8") as err:
-        cp = subprocess.run(command, cwd=worktree, stdout=out, stderr=err, text=True, check=False, timeout=task.timeout_seconds)
+        cp = subprocess.run(
+            command,
+            cwd=worktree,
+            stdout=out,
+            stderr=err,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=worktree_environment(worktree),
+            check=False,
+            timeout=task.timeout_seconds,
+        )
     elapsed = time.monotonic() - started
 
     if backend == "claude" and cp.returncode == 0:
         # Claude JSON envelope is stdout; preserve structured output separately.
         try:
-            envelope = json.loads(stdout_path.read_text(encoding="utf-8"))
-            result = envelope.get("structured_output") or envelope.get("result")
+            envelope = json.loads(stdout_path.read_text(encoding="utf-8", errors="replace"))
+            if not isinstance(envelope, dict):
+                return AgentResult(cp.returncode, stdout_path, stderr_path, final_path, elapsed)
+            result = envelope["structured_output"] if "structured_output" in envelope else envelope.get("result")
             if isinstance(result, dict):
                 final_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
             elif result is not None:
@@ -119,7 +141,7 @@ def run_agent(root: Path, plan_id: str, task: TaskSpec, route: Route, worktree: 
 def run_test_commands(task: TaskSpec, worktree: Path) -> list[tuple[str, int]]:
     results: list[tuple[str, int]] = []
     for command in task.test_commands:
-        cp = subprocess.run(command, cwd=worktree, shell=True, check=False)
+        cp = subprocess.run(command, cwd=worktree, shell=True, env=worktree_environment(worktree), check=False)
         results.append((command, cp.returncode))
         if cp.returncode:
             break

@@ -6,7 +6,7 @@ import json
 import subprocess
 from typing import Iterable
 
-from .execution import run_agent, run_test_commands
+from .execution import run_agent, run_test_commands, worktree_environment
 from .models import PlanSpec, TaskRuntimeState, TaskSpec
 from .planner import build_waves, load_tasks, validate_plan
 from .routing import load_routing, route_task
@@ -16,6 +16,38 @@ from .worktrees import WorktreeManager, git
 
 class OrchestrationError(RuntimeError):
     pass
+
+
+_REVIEW_REQUIRED_FIELDS = {
+    "task_id": str,
+    "verdict": str,
+    "summary": str,
+    "blocking_findings": list,
+    "non_blocking_findings": list,
+    "tests_assessed": list,
+    "scope_ok": bool,
+    "security_ok": bool,
+    "pit_ok": bool,
+}
+_REVIEW_VERDICTS = {"approved", "approved_with_non_blocking_findings", "changes_required", "rejected"}
+
+
+def _review_verdict(final_path: Path, task_id: str) -> str:
+    """Validate the complete review-result contract before acting on its verdict."""
+    result = json.loads(final_path.read_text(encoding="utf-8", errors="replace"))
+    if not isinstance(result, dict) or set(result) != set(_REVIEW_REQUIRED_FIELDS):
+        raise ValueError("review result does not match the required object fields")
+    if result["task_id"] != task_id:
+        raise ValueError("review result task_id does not match the task under review")
+    if result["verdict"] not in _REVIEW_VERDICTS:
+        raise ValueError("review result has an unsupported verdict")
+    for field, expected_type in _REVIEW_REQUIRED_FIELDS.items():
+        if type(result[field]) is not expected_type:
+            raise ValueError(f"review result field {field!r} has the wrong type")
+    for field in ("blocking_findings", "non_blocking_findings", "tests_assessed"):
+        if not all(isinstance(item, str) for item in result[field]):
+            raise ValueError(f"review result field {field!r} must contain only strings")
+    return result["verdict"]
 
 
 class ParallelScheduler:
@@ -58,11 +90,11 @@ class ParallelScheduler:
 
     def _implement_one(self, task_id: str, wave_index: int, base_commit: str, dry_run: bool) -> TaskRuntimeState:
         task = self.tasks[task_id]
-        route = route_task(task, self.routing)
         state = self.store.load(task_id)
         if state.state == "closed":
             # PLAN-0002 bootstrap (PLAN-0001 remediation): never re-execute a closed Task.
             return state
+        route = route_task(task, self.routing)
         state.wave = wave_index
         state.implementation_profile = route.implementation_profile
         state.reviewer_profile = route.reviewer_profile
@@ -123,7 +155,7 @@ class ParallelScheduler:
             self.store.save(state)
             return state
         try:
-            verdict = json.loads(review.final_path.read_text(encoding="utf-8"))["verdict"]
+            verdict = _review_verdict(review.final_path, task.task_id)
         except Exception as exc:
             state.state = "review_failed"
             state.errors.append(f"invalid review result: {exc}")
@@ -148,7 +180,12 @@ class ParallelScheduler:
             state.errors.append(cp.stderr.strip())
             self.store.save(state)
             return state
-        verify = subprocess.run(self.policy["full_verify_command"], cwd=integration, check=False)
+        verify = subprocess.run(
+            self.policy["full_verify_command"],
+            cwd=integration,
+            env=worktree_environment(integration),
+            check=False,
+        )
         if verify.returncode:
             # Keep merge commit for diagnosis; do not silently rewrite history.
             state.state = "verification_failed"
