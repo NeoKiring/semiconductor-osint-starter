@@ -1,0 +1,68 @@
+schema_version: "1.2.0"
+task_id: "TASK-0105-schema-baseline-personal-data-fix"
+title: "Fix fail-closed personal_data_risk defect in legacy source upgrade"
+milestone: "M2"
+priority: "P0"
+
+risk:
+  tier: "R0"
+  reasons:
+    - "Local, reversible bug fix; narrows an existing compliance gap rather than introducing new capability"
+risk_factors:
+  source_public_status: "clear"
+  source_terms_status: "clear"
+  credentials_required: false
+  personal_or_sensitive_data: false
+  destructive_change: false
+  security_boundary_change: false
+  material_dependency_risk: false
+  new_recurring_external_cost_jpy_per_month: "0"
+  remote_operation: "none"
+  protected_or_default_branch_change: false
+  public_repository_exposure: false
+  release_or_deployment: false
+  production_operation: false
+  material_scope_or_autonomy_change: false
+  authentication_bypass: false
+  captcha_bypass: false
+  terms_circumvention: false
+  impersonation: false
+  private_account_access: false
+  personal_tracking: false
+  stolen_or_leaked_confidential_data: false
+  provenance_concealment: false
+  autonomous_trading: false
+authorization:
+  mode: "ai_autonomous"
+  state: "authorized"
+  authorized_by: "fable-orchestrator-plan-0001-recovery"
+
+dependencies:
+  depends_on:
+    - "TASK-0104-schema-baseline"
+parallel:
+  exclusive_resources: []
+execution:
+  task_type: "security-code"
+  complexity: "low"
+  profile: "codex-sol-implementer"
+  reviewer_profile: "sonnet5-code-reviewer"
+  timeout_seconds: "1800"
+  max_attempts: "2"
+implementation:
+  writable_paths:
+    - "src/semiconductor_osint/models/schema_registry.py"
+    - "tests/models/test_schema_baseline.py"
+  forbidden_paths:
+    - "schemas/**"
+    - "contracts/**"
+    - "docs/requirements/**"
+notes:
+  - "Base branch for this Task is ai/task/task-0104-schema-baseline at commit 5f4e83dad5ebbc02e6d4772b55b9db04a51e6902, NOT the Wave 2 integration commit -- TASK-0104 has not been integrated yet. This Task is a direct continuation of TASK-0104's own branch, dispatched separately per Fable orchestrator recovery decision after TASK-0104's independent review (Sonnet 5 reviewer, verdict changes_required) found one blocking finding."
+acceptance_criteria:
+  - "In src/semiconductor_osint/models/schema_registry.py, upgrade_legacy_source no longer hardcodes personal_data_risk to \"none\" for a legacy candidate source with no personal-data assessment. Per SECURITY_BOUNDARY.md's fail-closed rule and docs/compliance/SOURCE_APPROVAL_POLICY.md (personal/sensitive data possibility is an R2 ambiguity trigger), the upgraded record must set personal_data_risk to the fail-closed \"possible\" value (matching how public_access_status and terms_status are already correctly set to \"ambiguous\" for the same unknown-provenance reason), unless the legacy fixture already carries an explicit personal-data assessment, in which case that assessment is preserved rather than overwritten."
+  - "tests/models/test_schema_baseline.py's existing legacy-fixture-upgrade test (or a new test alongside it) explicitly asserts on the resulting personal_data_risk value, not only decision_status and terms_status, so this exact regression is caught by the deterministic gate going forward."
+  - "No other behavior of upgrade_legacy_source changes; the fix is narrowly scoped to this one field's fail-closed handling."
+tests:
+  commands:
+    - "python scripts/verify.py"
