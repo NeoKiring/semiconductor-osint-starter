@@ -52,6 +52,7 @@ implementation:
   writable_paths:
     - "src/semiconductor_osint/orchestration/execution.py"
     - "src/semiconductor_osint/orchestration/scheduler.py"
+    - "src/semiconductor_osint/orchestration/worktrees.py"
     - "tests/orchestration/test_plan0001_fixes_regression.py"
   forbidden_paths:
     - "schemas/**"
@@ -64,7 +65,9 @@ acceptance_criteria:
   - "Fix 1 structured output. review.final.json must parse as a JSON object containing the required review-result fields (task_id, verdict, summary, blocking_findings, non_blocking_findings, tests_assessed, scope_ok, security_ok, pit_ok); a missing, empty, truncated, or non-conforming file yields state review_failed and never a changes_requested or approved state. The claude backend envelope extraction prefers structured_output over result and tolerates a non-dict result without crashing."
   - "Fix 2 PYTHONPATH. run_test_commands and the scheduler full-verification subprocess must run with an environment where PYTHONPATH puts the executing worktree's own src directory first, so worktree code is imported instead of the repository's editable install. This must be built programmatically from the worktree path, not hardcoded."
   - "Fix 3 closed-task skip. ParallelScheduler._implement_one returns the stored state immediately without creating worktrees, incrementing attempts, or spawning agents when the stored state is closed. Re-invoking run on a plan whose tasks are all closed performs no agent execution."
-  - "Fix 4 encoding safety. All subprocess text decoding in the orchestration package uses encoding utf-8 with errors replace (git helpers included), and reading of log or final files tolerates cp932-era bytes without raising UnicodeDecodeError. Behavior must be correct under a Windows path containing Japanese characters."
+  - "Fix 4 encoding safety. All subprocess text decoding in the orchestration package uses encoding utf-8 with errors replace, explicitly including the git() helper in worktrees.py (subprocess.run there must pass encoding utf-8 and errors replace), and reading of log or final files tolerates cp932-era bytes without raising UnicodeDecodeError. Behavior must be correct under a Windows path containing Japanese characters."
+  - "The cp932 regression test must exercise real undecodable bytes: write raw non-UTF-8 bytes (for example bytes 0x82 0xA0 embedded in otherwise valid JSON or log content) with write_bytes, and assert that reading and verdict handling degrade gracefully via errors replace instead of raising UnicodeDecodeError. A test that only embeds escaped ASCII sequences does not satisfy this criterion."
+  - "The claude envelope extraction in run_agent guards against a non-dict top-level envelope (for example a JSON array) with an isinstance check so no AttributeError can escape run_agent."
   - "Fix 5 contract inlining. The implementation and review prompts embed the full Task Contract text inline in the prompt body, and the review prompt instructs the reviewer to use Read, Glob, and Grep tools rather than ad-hoc shell commands; no absolute path outside the worktree is required for the worker to see the contract."
   - "A bootstrap variant of fixes 3 and 5 may already exist at the base commit; refine it as needed, keep behavior deterministic, and cover all five fixes with regression tests in tests/orchestration/test_plan0001_fixes_regression.py."
   - "Regression tests cover at minimum closed-task skip, PYTHONPATH environment construction for a worktree, cp932-safe decoding, contract text presence in both prompts, and invalid review JSON producing review_failed."
