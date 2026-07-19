@@ -12,7 +12,7 @@ from .attempt_logs import enumerate_log_attempts
 from .models import PlanSpec
 from .planner import load_tasks
 from .provider_errors import ERROR_CATEGORIES, ProviderErrorCategory, classify_agent_failure
-from .results import write_json_atomic
+from .results import ResultReadError, read_json_result, write_json_atomic
 from .routing import load_routing, route_task
 
 
@@ -47,36 +47,69 @@ def _review(root: Path, plan_id: str, task_id: str) -> tuple[dict[str, Any] | No
     return found, malformed
 
 
-def _verification_records(state: dict[str, Any]) -> list[dict[str, Any]]:
-    """Read explicit, attempt-scoped deterministic verification records.
+_IDENTIFIER_KEYS = (
+    "implementation_commit",
+    "commit",
+    "commit_id",
+    "artifact_id",
+    "artifact_identifier",
+)
 
-    Runtime errors are deliberately excluded: they are cumulative and therefore
-    cannot safely identify the result for the implementation currently recorded
-    in state.  The reader accepts the historical field names used by harness
-    state exports, but only records carrying an explicit outcome are usable.
-    """
+
+def _identifiers(result: Any) -> tuple[str, ...]:
+    """Return identifiers explicitly recorded by a complete agent result."""
+    if not isinstance(result, dict):
+        return ()
+    containers = [result]
+    containers.extend(
+        value for key in ("implementation", "metadata", "artifact")
+        if isinstance((value := result.get(key)), dict)
+    )
+    values = {
+        value.strip()
+        for container in containers
+        for key in _IDENTIFIER_KEYS
+        if isinstance((value := container.get(key)), str) and value.strip()
+    }
+    return tuple(sorted(values))
+
+
+def _verification_records(result: Any) -> list[dict[str, Any]]:
+    """Extract only explicit deterministic-test records from one final result."""
+    if not isinstance(result, dict):
+        return []
+
     raw_records: list[Any] = []
-    for key in ("attempt_history", "attempt_records", "verification_records", "verifications"):
-        value = state.get(key)
-        if isinstance(value, list):
-            raw_records.extend(value)
-    result: list[dict[str, Any]] = []
+    if isinstance(result.get("test_outcomes", result.get("tests")), (list, dict)):
+        raw_records.append(result)
+    for key in ("deterministic_test_results", "verification_records"):
+        value = result.get(key)
+        if isinstance(value, dict):
+            raw_records.append(value)
+        elif isinstance(value, list):
+            # A list of per-command outcomes is one result; a list of records is
+            # chronological and the final complete record is the newest.
+            if value and all(
+                isinstance(item, dict) and isinstance(item.get("command"), str)
+                for item in value
+            ):
+                raw_records.append({"test_outcomes": value})
+            else:
+                raw_records.extend(value)
+
+    records: list[dict[str, Any]] = []
     for position, value in enumerate(raw_records):
         if not isinstance(value, dict):
             continue
         outcomes = value.get("test_outcomes", value.get("tests"))
-        status = value.get("verification_outcome", value.get("outcome", value.get("status")))
-        if not isinstance(outcomes, (list, dict)) and not isinstance(status, (str, int, bool)):
+        if not isinstance(outcomes, (list, dict)):
             continue
-        attempt = value.get("attempt", value.get("attempt_number"))
-        result.append({
-            "attempt": attempt if isinstance(attempt, int) and attempt > 0 else None,
-            "implementation_commit": value.get("implementation_commit") if isinstance(value.get("implementation_commit"), str) else None,
+        records.append({
             "outcomes": outcomes,
-            "status": status,
+            "status": value.get("verification_outcome", value.get("outcome", value.get("status"))),
             "position": position,
         })
-    return result
+    return records
 
 
 def _record_outcomes(commands: tuple[str, ...], record: dict[str, Any] | None) -> list[dict[str, str]]:
@@ -105,24 +138,69 @@ def _outcome(value: Any) -> str:
     return "unknown"
 
 
-def _test_summary(commands: tuple[str, ...], state: dict[str, Any]) -> tuple[list[dict[str, str]], list[dict[str, Any]]]:
-    records = _verification_records(state)
-    current_attempt = state.get("current_attempt", state.get("attempt"))
-    if not isinstance(current_attempt, int):
-        current_attempt = state.get("attempts") if isinstance(state.get("attempts"), int) else None
-    selected = next((record for record in reversed(records) if record["attempt"] == current_attempt), None)
-    if selected is None and isinstance(state.get("implementation_commit"), str):
-        selected = next((record for record in reversed(records) if record["implementation_commit"] == state["implementation_commit"]), None)
-    if selected is None and records:
-        selected = records[-1]
+def _attempt_failure(attempt: Any) -> str | None:
+    paths = attempt.stage("implementation")
+    try:
+        stdout = paths.stdout.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        stdout = ""
+    try:
+        stderr = paths.stderr.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        stderr = ""
+    category = classify_agent_failure(1, stdout, stderr, paths.final.is_file())
+    if category in (None, ProviderErrorCategory.UNKNOWN_AGENT_FAILURE):
+        return None
+    return category.value
+
+
+def _test_summary(
+    root: Path,
+    plan_id: str,
+    task_id: str,
+    commands: tuple[str, ...],
+    state: dict[str, Any],
+) -> tuple[list[dict[str, str]], list[dict[str, Any]]]:
+    """Select current tests only through a unique commit-to-attempt mapping."""
+    attempts: list[dict[str, Any]] = []
+    log_root = root / ".orchestrator" / "logs" / plan_id / task_id
+    for attempt in enumerate_log_attempts(log_root):
+        final_path = attempt.stage("implementation").final
+        result: Any = None
+        result_state = "missing"
+        if final_path.is_file():
+            try:
+                result = read_json_result(final_path)
+                result_state = "complete"
+            except ResultReadError:
+                result_state = "incomplete"
+        identifiers = _identifiers(result)
+        records = _verification_records(result)
+        attempts.append({
+            "attempt": attempt.number,
+            "implementation_commit": identifiers[0] if len(identifiers) == 1 else None,
+            "identifiers": identifiers,
+            "result_state": result_state,
+            "test_record": records[-1] if records else None,
+            "provider_failure_category": _attempt_failure(attempt),
+        })
+
     history = [
         {
-            "attempt": record["attempt"],
-            "implementation_commit": record["implementation_commit"],
-            "test_commands": _record_outcomes(commands, record),
+            "attempt": attempt["attempt"],
+            "implementation_commit": attempt["implementation_commit"],
+            "implementation_result": attempt["result_state"],
+            "provider_failure_category": attempt["provider_failure_category"],
+            "test_commands": _record_outcomes(commands, attempt["test_record"]),
         }
-        for record in records
+        for attempt in attempts
     ]
+
+    commit = state.get("implementation_commit")
+    if not isinstance(commit, str) or not commit:
+        return _record_outcomes(commands, None), history
+    matches = [attempt for attempt in attempts if attempt["identifiers"] == (commit,)]
+    selected = matches[0]["test_record"] if len(matches) == 1 else None
     return _record_outcomes(commands, selected), history
 
 
@@ -165,7 +243,9 @@ def build_completion_summary(root: Path, plan: PlanSpec) -> dict[str, Any]:
             items.append("review.final.json is unreadable")
         for item in items:
             unresolved.append({"task_id": task_id, "item": item})
-        test_commands, test_history = _test_summary(task.test_commands, state)
+        test_commands, test_history = _test_summary(
+            root, plan.plan_id, task_id, task.test_commands, state
+        )
         summaries.append(
             {
                 "task_id": task_id,
@@ -219,13 +299,18 @@ def _write_text_atomic(path: Path, text: str) -> None:
             stream.write(text)
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(temporary_name, target)
+        _replace_text_atomic(temporary_name, target)
     except BaseException:
         try:
             os.unlink(temporary_name)
         except FileNotFoundError:
             pass
         raise
+
+
+def _replace_text_atomic(source: str, target: str) -> None:
+    """Markdown-only replacement seam; JSON uses results.write_json_atomic."""
+    os.replace(source, target)
 
 
 def _atomic_path(path: Path) -> str:

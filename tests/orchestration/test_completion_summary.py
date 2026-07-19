@@ -66,11 +66,15 @@ class CompletionSummaryTests(unittest.TestCase):
             state_path.write_text(json.dumps({
                 "task_id": "TASK-TEST", "state": "closed", "attempts": 2,
                 "implementation_commit": "current", "errors": ["Task tests failed: python -m unittest"],
-                "attempt_history": [
-                    {"attempt": 1, "implementation_commit": "old", "test_outcomes": [{"command": "python -m unittest", "returncode": 1}]},
-                    {"attempt": 2, "implementation_commit": "current", "test_outcomes": [{"command": "python -m unittest", "returncode": 0}]},
-                ],
             }), encoding="utf-8")
+            logs = root / ".orchestrator/logs/PLAN-TEST/TASK-TEST"
+            for number, commit, returncode in ((1, "old", 1), (2, "current", 0)):
+                attempt = logs / f"attempt-{number:03d}"
+                attempt.mkdir(parents=True)
+                (attempt / "implementation.final.json").write_text(json.dumps({
+                    "implementation_commit": commit,
+                    "test_outcomes": [{"command": "python -m unittest", "returncode": returncode}],
+                }), encoding="utf-8")
             task_summary = self._summary(root)["tasks"][0]
             self.assertEqual(task_summary["test_commands"][0]["last_known_outcome"], "passed")
             self.assertEqual(
@@ -101,10 +105,10 @@ class CompletionSummaryTests(unittest.TestCase):
                 patch("semiconductor_osint.orchestration.completion_summary.route_task", return_value=route),
             ):
                 paths = write_completion_summary(root, self._plan(root))
-                first = paths[0].read_bytes()
+                first = Path(_atomic_path(paths[0])).read_bytes()
                 write_completion_summary(root, self._plan(root))
-            self.assertEqual(first, paths[0].read_bytes())
-            self.assertTrue(paths[1].is_file())
+            self.assertEqual(first, Path(_atomic_path(paths[0])).read_bytes())
+            self.assertTrue(Path(_atomic_path(paths[1])).is_file())
 
     def _cli_module(self):
         script = Path(__file__).resolve().parents[2] / "scripts" / "parallel_orchestrator.py"
@@ -144,7 +148,7 @@ class CompletionSummaryTests(unittest.TestCase):
             directory = root / ".orchestrator/summaries/PLAN-TEST"
             directory.mkdir(parents=True)
             target = directory / "completion-summary.json"
-            target.write_text('{"known":"good"}\n', encoding="utf-8")
+            Path(_atomic_path(target)).write_text('{"known":"good"}\n', encoding="utf-8")
             module = self._cli_module()
             module.ROOT = root
             fake_scheduler = SimpleNamespace(write_completion_summary=lambda: write_completion_summary(root, self._plan(root)))
@@ -157,8 +161,41 @@ class CompletionSummaryTests(unittest.TestCase):
                 patch("semiconductor_osint.orchestration.results.os.replace", side_effect=OSError("injected replace failure")),
             ):
                 self.assertEqual(module.main(["summary", "--plan", "plan.json"]), 1)
-            self.assertEqual(target.read_text(encoding="utf-8"), '{"known":"good"}\n')
+            self.assertEqual(Path(_atomic_path(target)).read_text(encoding="utf-8"), '{"known":"good"}\n')
             self.assertEqual(list(directory.glob("*.tmp")), [])
+
+    def test_markdown_replace_failure_happens_after_complete_json_and_recovers(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            directory = root / ".orchestrator/summaries/PLAN-TEST"
+            directory.mkdir(parents=True)
+            markdown = directory / "completion-summary.md"
+            Path(_atomic_path(markdown)).write_text("known good\n", encoding="utf-8")
+            route = SimpleNamespace(implementation_profile="impl", reviewer_profile="review", implementation_model="i", reviewer_model="r")
+            patches = (
+                patch("semiconductor_osint.orchestration.completion_summary.load_tasks", return_value={"TASK-TEST": task(root)}),
+                patch("semiconductor_osint.orchestration.completion_summary.load_routing", return_value={}),
+                patch("semiconductor_osint.orchestration.completion_summary.route_task", return_value=route),
+            )
+            with patches[0], patches[1], patches[2], patch(
+                "semiconductor_osint.orchestration.completion_summary._replace_text_atomic",
+                side_effect=OSError("injected Markdown replace failure"),
+            ) as replace:
+                with self.assertRaises(OSError):
+                    write_completion_summary(root, self._plan(root))
+
+            json_path = directory / "completion-summary.json"
+            self.assertEqual(json.loads(Path(_atomic_path(json_path)).read_text(encoding="utf-8"))["plan_id"], "PLAN-TEST")
+            self.assertEqual(Path(_atomic_path(markdown)).read_text(encoding="utf-8"), "known good\n")
+            self.assertEqual(replace.call_count, 1)
+            temporary_path = Path(replace.call_args.args[0])
+            self.assertEqual(str(temporary_path.parent), _atomic_path(directory))
+            self.assertIn(".completion-summary.md.", temporary_path.name)
+            self.assertFalse(temporary_path.exists())
+
+            with patches[0], patches[1], patches[2]:
+                write_completion_summary(root, self._plan(root))
+            self.assertIn("# Completion summary", Path(_atomic_path(markdown)).read_text(encoding="utf-8"))
 
     def test_long_japanese_summary_path_is_complete_for_both_formats(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
