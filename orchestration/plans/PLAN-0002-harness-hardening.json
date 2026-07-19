@@ -11,6 +11,9 @@
     "TASK-0203-task-resolution-state-schema",
     "TASK-0204-provider-errors-stage-resume",
     "TASK-0205-stale-process-recovery",
+    "TASK-0209-dry-run-base-isolation",
+    "TASK-0210-dry-run-base-isolation-v2",
+    "TASK-0208-completion-summary-fixes",
     "TASK-0206-plan-completion-summary"
   ],
   "integration_order": [
@@ -19,6 +22,9 @@
     "TASK-0203-task-resolution-state-schema",
     "TASK-0204-provider-errors-stage-resume",
     "TASK-0205-stale-process-recovery",
+    "TASK-0209-dry-run-base-isolation",
+    "TASK-0210-dry-run-base-isolation-v2",
+    "TASK-0208-completion-summary-fixes",
     "TASK-0206-plan-completion-summary"
   ]
 }
