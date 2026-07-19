@@ -194,6 +194,36 @@ class ResumeDecisionTests(unittest.TestCase):
 
 
 class SchedulerResumeTests(unittest.TestCase):
+    def test_dry_run_does_not_persist_its_base_ref_for_later_execution(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary)
+            task = task_spec(path)
+            state = TaskRuntimeState(task.task_id)
+            scheduler = scheduler_for(path, state, task)
+            received_bases: list[str] = []
+            scheduler.manager = SimpleNamespace(
+                create_task=lambda _task_id, base: (
+                    received_bases.append(base)
+                    or SimpleNamespace(task=path, task_branch="ai/task/test")
+                ),
+                task_path=lambda _task_id: path,
+            )
+            failed = result(path, "implementation", returncode=1)
+            failed.stderr_path.write_text("unclassified failure", encoding="utf-8")
+
+            with (
+                patch(
+                    "semiconductor_osint.orchestration.scheduler.route_task", return_value=route()
+                ),
+                patch("semiconductor_osint.orchestration.scheduler.run_agent", return_value=failed),
+            ):
+                scheduler._implement_one(task.task_id, 1, "dry-run-base", True)
+                self.assertIsNone(state.base_commit)
+                scheduler._implement_one(task.task_id, 1, "execution-base", False)
+
+            self.assertEqual(state.base_commit, "execution-base")
+            self.assertEqual(received_bases, ["execution-base"])
+
     def test_review_resume_leaves_implementation_commit_byte_identical(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary)
