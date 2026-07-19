@@ -1,0 +1,83 @@
+schema_version: "1.2.0"
+task_id: "TASK-0202-attempt-logs-atomic-results"
+title: "Attempt-scoped log directories and atomic JSON result writing"
+milestone: "M1"
+priority: "P0"
+
+risk:
+  tier: "R0"
+  reasons:
+    - "Local, reversible harness hardening; no external effects"
+risk_factors:
+  source_public_status: "clear"
+  source_terms_status: "clear"
+  credentials_required: false
+  personal_or_sensitive_data: false
+  destructive_change: false
+  security_boundary_change: false
+  material_dependency_risk: false
+  new_recurring_external_cost_jpy_per_month: "0"
+  remote_operation: "none"
+  protected_or_default_branch_change: false
+  public_repository_exposure: false
+  release_or_deployment: false
+  production_operation: false
+  material_scope_or_autonomy_change: false
+  authentication_bypass: false
+  captcha_bypass: false
+  terms_circumvention: false
+  impersonation: false
+  private_account_access: false
+  personal_tracking: false
+  stolen_or_leaked_confidential_data: false
+  provenance_concealment: false
+  autonomous_trading: false
+authorization:
+  mode: "ai_autonomous"
+  state: "authorized"
+  authorized_by: "claude-fable-5"
+
+dependencies:
+  depends_on: []
+parallel:
+  exclusive_resources:
+    - "codex-sol-session"
+execution:
+  task_type: "complex-code"
+  complexity: "high"
+  profile: "codex-sol-implementer"
+  reviewer_profile: "sonnet5-code-reviewer"
+  timeout_seconds: "5400"
+  max_attempts: "2"
+implementation:
+  writable_paths:
+    - "src/semiconductor_osint/orchestration/results.py"
+    - "src/semiconductor_osint/orchestration/attempt_logs.py"
+    - "tests/orchestration/test_atomic_results.py"
+    - "tests/orchestration/test_attempt_logs.py"
+  forbidden_paths:
+    - "src/semiconductor_osint/orchestration/execution.py"
+    - "src/semiconductor_osint/orchestration/scheduler.py"
+    - "src/semiconductor_osint/orchestration/state.py"
+    - "src/semiconductor_osint/orchestration/models.py"
+    - "schemas/**"
+    - "governance/**"
+    - "contracts/**"
+    - "orchestration/**"
+    - ".orchestrator/**"
+acceptance_criteria:
+  - "New module src/semiconductor_osint/orchestration/results.py provides atomic JSON writing. write_json_atomic(path, obj) writes to a temporary file in the same directory, flushes and fsyncs the file, then finalizes with os.replace; on any failure the target path is never left half-written."
+  - "results.py provides read_json_result(path) which returns the parsed object only for complete, valid JSON and signals a distinct, typed error (not a silent None-equivalent success) for a missing, empty, truncated, or invalid file; an incomplete JSON file is never treated as a valid result."
+  - "New module src/semiconductor_osint/orchestration/attempt_logs.py provides attempt-scoped log directories named attempt-001, attempt-002, and so on under the per-task log directory. Allocation returns the next unused attempt directory; existing attempt directories and their files are never overwritten or truncated."
+  - "attempt_logs.py provides a pure, order-preserving deduplication helper for state log-path registration so the same path is never registered twice in a state logs list; the helper does not mutate its inputs."
+  - "attempt_logs.py can enumerate legacy flat-layout logs (implementation.stdout.log, implementation.stderr.log, implementation.final.json, review.stdout.log, review.stderr.log, review.final.json directly in the task log directory) and expose them as a readable legacy attempt so old PLAN-0001 logs remain fully readable without moving or rewriting them."
+  - "Both modules are stdlib-only, use immutable-style pure functions where practical, and never delete or modify existing files under .orchestrator."
+  - "Tests cover atomic write success, simulated failure between temp write and replace leaving the target absent or previous content intact, rejection of truncated JSON, attempt directory allocation monotonicity, non-overwrite of prior attempt logs, dedup of log registration, legacy flat layout reading, and correct behavior in a temporary directory whose path contains Japanese characters on Windows."
+  - "All existing tests keep passing."
+tests:
+  commands:
+    - "set PYTHONPATH=src&& python -m unittest discover -s tests -v"
+integration:
+  strategy: "no-ff"
+  integration_order_hint: "normal"
+  trusted_task_branch_push_allowed: false

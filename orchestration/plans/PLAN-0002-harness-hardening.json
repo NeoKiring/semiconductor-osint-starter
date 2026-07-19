@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0",
+  "plan_id": "PLAN-0002-harness-hardening",
+  "title": "v1.2.3 Harness Reliability Edition: deterministic recovery, resume, and audit trail",
+  "base_ref": "main",
+  "integration_branch": "ai/integration/plan-0002",
+  "max_parallel": 3,
+  "tasks": [
+    "TASK-0201-existing-fixes-regression",
+    "TASK-0202-attempt-logs-atomic-results",
+    "TASK-0203-task-resolution-state-schema",
+    "TASK-0204-provider-errors-stage-resume",
+    "TASK-0205-stale-process-recovery",
+    "TASK-0206-plan-completion-summary"
+  ],
+  "integration_order": [
+    "TASK-0201-existing-fixes-regression",
+    "TASK-0202-attempt-logs-atomic-results",
+    "TASK-0203-task-resolution-state-schema",
+    "TASK-0204-provider-errors-stage-resume",
+    "TASK-0205-stale-process-recovery",
+    "TASK-0206-plan-completion-summary"
+  ]
+}

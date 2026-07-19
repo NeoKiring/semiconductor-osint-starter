@@ -1,0 +1,84 @@
+schema_version: "1.2.0"
+task_id: "TASK-0203-task-resolution-state-schema"
+title: "Task resolution fields, versioned state schema, and backward-compatible migration"
+milestone: "M1"
+priority: "P0"
+
+risk:
+  tier: "R0"
+  reasons:
+    - "Local, reversible harness hardening; no external effects"
+risk_factors:
+  source_public_status: "clear"
+  source_terms_status: "clear"
+  credentials_required: false
+  personal_or_sensitive_data: false
+  destructive_change: false
+  security_boundary_change: false
+  material_dependency_risk: false
+  new_recurring_external_cost_jpy_per_month: "0"
+  remote_operation: "none"
+  protected_or_default_branch_change: false
+  public_repository_exposure: false
+  release_or_deployment: false
+  production_operation: false
+  material_scope_or_autonomy_change: false
+  authentication_bypass: false
+  captcha_bypass: false
+  terms_circumvention: false
+  impersonation: false
+  private_account_access: false
+  personal_tracking: false
+  stolen_or_leaked_confidential_data: false
+  provenance_concealment: false
+  autonomous_trading: false
+authorization:
+  mode: "ai_autonomous"
+  state: "authorized"
+  authorized_by: "claude-fable-5"
+
+dependencies:
+  depends_on: []
+parallel:
+  exclusive_resources:
+    - "schema-registry"
+    - "codex-sol-session"
+execution:
+  task_type: "complex-code"
+  complexity: "high"
+  profile: "codex-sol-implementer"
+  reviewer_profile: "sonnet5-code-reviewer"
+  timeout_seconds: "5400"
+  max_attempts: "2"
+implementation:
+  writable_paths:
+    - "src/semiconductor_osint/orchestration/models.py"
+    - "src/semiconductor_osint/orchestration/state.py"
+    - "src/semiconductor_osint/orchestration/state_migration.py"
+    - "schemas/task-state.schema.json"
+    - "scripts/migrate_orchestrator_state.py"
+    - "tests/orchestration/test_state_schema.py"
+    - "tests/orchestration/test_state_migration.py"
+  forbidden_paths:
+    - "src/semiconductor_osint/orchestration/execution.py"
+    - "src/semiconductor_osint/orchestration/scheduler.py"
+    - "governance/**"
+    - "contracts/**"
+    - "orchestration/**"
+    - ".orchestrator/**"
+acceptance_criteria:
+  - "TaskRuntimeState gains the fields resolves_tasks (list of task ids), supersedes_tasks (list of task ids), resolved_by (task id or null), superseded_by (task id or null), closure_reason (string or null), state_schema_version (string, new files use 2), stage (string or null), last_error_category (string or null), merge_commit (string or null), and process (dict or null for a runtime process descriptor). Defaults keep constructing a bare TaskRuntimeState(task_id=...) working exactly as before."
+  - "StateStore.load tolerates legacy PLAN-0001 state files: missing new fields default cleanly, unknown extra keys must not raise TypeError, and loading a state file never rewrites or mutates the file on disk. Legacy files without state_schema_version are treated as version 1."
+  - "A new JSON Schema schemas/task-state.schema.json describes the version-2 task state document including all new fields, and is valid JSON accepted by scripts/verify.py."
+  - "New module src/semiconductor_osint/orchestration/state_migration.py migrates a version-1 state document to version 2 as a pure function returning a new dict (input dict not mutated). Migration is idempotent: migrating an already-migrated document returns an equal document."
+  - "scripts/migrate_orchestrator_state.py provides a CLI with --plan and --dry-run. Dry-run prints the planned changes and writes nothing. A real run rewrites only the targeted plan's state files atomically and is idempotent across repeated invocations. It must never be required for old state to remain readable, and PLAN-0002 execution must not depend on migrating PLAN-0001."
+  - "The TASK-0104 and TASK-0105 relationship is representable: a closed task can carry resolved_by TASK-0105-schema-baseline-personal-data-fix with closure_reason resolved_by_successor, and the successor carries resolves_tasks containing TASK-0104-schema-baseline. Tests model this scenario using fixture copies of the real PLAN-0001 state documents placed in a temporary directory; the live .orchestrator/state/PLAN-0001 files are read-only inputs at most and must never be modified by tests or by import side effects."
+  - "Tests cover legacy PLAN-0001 state loading (including a fixture equivalent to TASK-0104's real file with its long error strings), unknown-key tolerance, migration dry-run producing no writes, migration idempotency over multiple runs, resolution field round-tripping through save and load, and correct behavior under a Windows path containing Japanese characters."
+  - "All existing tests keep passing; save output remains valid JSON readable by the previous loader for fields it knows."
+tests:
+  commands:
+    - "set PYTHONPATH=src&& python -m unittest discover -s tests -v"
+integration:
+  strategy: "no-ff"
+  integration_order_hint: "normal"
+  trusted_task_branch_push_allowed: false

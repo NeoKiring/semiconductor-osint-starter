@@ -60,6 +60,9 @@ class ParallelScheduler:
         task = self.tasks[task_id]
         route = route_task(task, self.routing)
         state = self.store.load(task_id)
+        if state.state == "closed":
+            # PLAN-0002 bootstrap (PLAN-0001 remediation): never re-execute a closed Task.
+            return state
         state.wave = wave_index
         state.implementation_profile = route.implementation_profile
         state.reviewer_profile = route.reviewer_profile

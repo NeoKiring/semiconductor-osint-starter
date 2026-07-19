@@ -27,19 +27,38 @@ def _logs(root: Path, plan_id: str, task_id: str, stage: str) -> tuple[Path, Pat
     return base / f"{stage}.stdout.log", base / f"{stage}.stderr.log", base / f"{stage}.final.json"
 
 
+def _contract_text(task: TaskSpec) -> str:
+    # PLAN-0002 bootstrap (PLAN-0001 remediation): inline the contract so workers
+    # never need to Read an absolute path outside their own worktree.
+    try:
+        return task.contract_path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return f"(contract file unavailable: {task.contract_path.as_posix()})"
+
+
 def _prompt(task: TaskSpec, stage: str, base_commit: str) -> str:
+    contract = _contract_text(task)
     if stage == "implementation":
         return (
-            f"Implement {task.task_id}. Read AGENTS.md and {task.contract_path.as_posix()}. "
+            f"Implement {task.task_id}. Read AGENTS.md in the working directory. "
             f"Base commit: {base_commit}. Work only within writable_paths. "
             "Do not merge, push, release, deploy, modify risk/routing fields, or touch another Task. "
-            "Run Task tests and leave a clean, reviewable working tree with the implementation changes."
+            "Run Task tests and leave a clean, reviewable working tree with the implementation changes.\n"
+            "Task Contract (inline, authoritative):\n"
+            "-----BEGIN TASK CONTRACT-----\n"
+            f"{contract}\n"
+            "-----END TASK CONTRACT-----"
         )
     return (
-        f"Review {task.task_id} independently. Read AGENTS.md and {task.contract_path.as_posix()}. "
+        f"Review {task.task_id} independently. Read AGENTS.md in the working directory. "
         f"Compare HEAD against base commit {base_commit}. Do not edit files. "
+        "Use the Read, Glob, and Grep tools for inspection; do not run ad-hoc shell commands. "
         "Assess scope, acceptance criteria, tests, security, PIT correctness, error handling, and maintainability. "
-        "Return only the required structured review result."
+        "Return only the required structured review result.\n"
+        "Task Contract (inline, authoritative):\n"
+        "-----BEGIN TASK CONTRACT-----\n"
+        f"{contract}\n"
+        "-----END TASK CONTRACT-----"
     )
 
 

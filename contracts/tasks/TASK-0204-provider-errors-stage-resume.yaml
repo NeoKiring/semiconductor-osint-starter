@@ -1,0 +1,88 @@
+schema_version: "1.2.0"
+task_id: "TASK-0204-provider-errors-stage-resume"
+title: "Provider error taxonomy and stage-aware resume wired into the scheduler"
+milestone: "M1"
+priority: "P1"
+
+risk:
+  tier: "R0"
+  reasons:
+    - "Local, reversible harness hardening; no external effects"
+risk_factors:
+  source_public_status: "clear"
+  source_terms_status: "clear"
+  credentials_required: false
+  personal_or_sensitive_data: false
+  destructive_change: false
+  security_boundary_change: false
+  material_dependency_risk: false
+  new_recurring_external_cost_jpy_per_month: "0"
+  remote_operation: "none"
+  protected_or_default_branch_change: false
+  public_repository_exposure: false
+  release_or_deployment: false
+  production_operation: false
+  material_scope_or_autonomy_change: false
+  authentication_bypass: false
+  captcha_bypass: false
+  terms_circumvention: false
+  impersonation: false
+  private_account_access: false
+  personal_tracking: false
+  stolen_or_leaked_confidential_data: false
+  provenance_concealment: false
+  autonomous_trading: false
+authorization:
+  mode: "ai_autonomous"
+  state: "authorized"
+  authorized_by: "claude-fable-5"
+
+dependencies:
+  depends_on:
+    - "TASK-0201-existing-fixes-regression"
+    - "TASK-0202-attempt-logs-atomic-results"
+    - "TASK-0203-task-resolution-state-schema"
+parallel:
+  exclusive_resources:
+    - "codex-sol-session"
+execution:
+  task_type: "complex-code"
+  complexity: "high"
+  profile: "codex-sol-implementer"
+  reviewer_profile: "sonnet5-code-reviewer"
+  timeout_seconds: "5400"
+  max_attempts: "2"
+implementation:
+  writable_paths:
+    - "src/semiconductor_osint/orchestration/provider_errors.py"
+    - "src/semiconductor_osint/orchestration/resume.py"
+    - "src/semiconductor_osint/orchestration/execution.py"
+    - "src/semiconductor_osint/orchestration/scheduler.py"
+    - "scripts/parallel_orchestrator.py"
+    - "tests/orchestration/test_provider_errors.py"
+    - "tests/orchestration/test_stage_resume.py"
+  forbidden_paths:
+    - "src/semiconductor_osint/orchestration/models.py"
+    - "src/semiconductor_osint/orchestration/state.py"
+    - "src/semiconductor_osint/orchestration/process_registry.py"
+    - "schemas/**"
+    - "governance/**"
+    - "contracts/**"
+    - "orchestration/**"
+    - ".orchestrator/**"
+acceptance_criteria:
+  - "New module provider_errors.py defines the closed error taxonomy with exactly these categories as string constants or an enum: provider_session_limit, provider_rate_limit, provider_auth_error, provider_model_unavailable, provider_permission_denied, transient_network_error, invalid_structured_output, deterministic_test_failure, review_changes_required, unknown_agent_failure."
+  - "provider_errors.py provides a deterministic classifier that maps agent return code plus captured stdout and stderr text plus final-result presence to one category. It must correctly classify real-world HTTP 429 session-limit exhaustion messages (for example lines containing 429 with session or usage limit wording) as provider_session_limit, plain rate limiting as provider_rate_limit, and must classify unknown failures as unknown_agent_failure rather than guessing."
+  - "A genuine reviewer verdict of changes_required is review_changes_required and is never produced from a provider or infrastructure failure; in particular a 429 during review must never surface as a changes_requested task state."
+  - "New module resume.py provides a pure stage-aware resume decision function over TaskRuntimeState with rules: closed tasks are never re-executed; approved tasks resume at integration only; review_failed with a valid implementation_commit resumes at review only and never re-runs implementation; implementation-stage failures re-run implementation only while attempts remain below max_attempts; provider_session_limit and provider_rate_limit are resumable but bounded by max_attempts so retries can never be infinite; no rule silently falls back to a different model, profile, or stage."
+  - "The scheduler and execution wiring uses attempt_logs for attempt-scoped log directories (attempt-001 style) per agent invocation, registers log paths through the dedup helper so state logs never contain duplicates, writes final results and any harness-authored JSON via results.write_json_atomic, records the current stage and last_error_category into state via the TASK-0203 fields, and records the integration merge commit into merge_commit during _integrate."
+  - "ParallelScheduler.run honors resume decisions: on re-invocation it skips closed tasks, resumes approved tasks at integration, and resumes review_failed tasks at review with the stored implementation_commit left byte-identical. scripts/parallel_orchestrator.py recover prints the deterministic per-task resume decision (stage and reason) instead of only a status dump."
+  - "Tests cover 429 session-limit parsing, rate-limit versus session-limit distinction, review_failed resuming review only with implementation_commit unchanged, closed-task skip through the resume path, retry bounding at max_attempts with provider errors, no duplicate log registration across resumed runs, and invalid structured output classified as invalid_structured_output leading to review_failed."
+  - "All existing tests keep passing; behavior when no failure occurs is unchanged apart from attempt-scoped log locations and richer state fields."
+tests:
+  commands:
+    - "set PYTHONPATH=src&& python -m unittest discover -s tests -v"
+integration:
+  strategy: "no-ff"
+  integration_order_hint: "normal"
+  trusted_task_branch_push_allowed: false
