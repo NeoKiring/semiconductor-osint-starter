@@ -56,7 +56,11 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(sched.resume_decisions(), indent=2))
         return 0
     if args.command == "summary":
-        json_path, markdown_path = sched.write_completion_summary()
+        try:
+            json_path, markdown_path = sched.write_completion_summary()
+        except OSError as error:
+            print(f"summary write failed: {error}", file=sys.stderr)
+            return 1
         print(json_path)
         print(markdown_path)
         return 0
