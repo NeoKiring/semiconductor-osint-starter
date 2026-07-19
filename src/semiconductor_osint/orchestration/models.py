@@ -100,6 +100,16 @@ class TaskRuntimeState:
     attempts: int = 0
     errors: list[str] = field(default_factory=list)
     logs: list[str] = field(default_factory=list)
+    state_schema_version: str = "2"
+    resolves_tasks: list[str] = field(default_factory=list)
+    supersedes_tasks: list[str] = field(default_factory=list)
+    resolved_by: str | None = None
+    superseded_by: str | None = None
+    closure_reason: str | None = None
+    stage: str | None = None
+    last_error_category: str | None = None
+    merge_commit: str | None = None
+    process: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return self.__dict__.copy()
