@@ -1,0 +1,80 @@
+schema_version: "1.2.0"
+task_id: "TASK-0207-resume-stage-disambiguation"
+title: "Disambiguate pre-commit and post-merge verification_failed in stage-aware resume"
+milestone: "M1"
+priority: "P0"
+
+risk:
+  tier: "R0"
+  reasons:
+    - "Local, reversible remediation of TASK-0204 review blocking finding"
+risk_factors:
+  source_public_status: "clear"
+  source_terms_status: "clear"
+  credentials_required: false
+  personal_or_sensitive_data: false
+  destructive_change: false
+  security_boundary_change: false
+  material_dependency_risk: false
+  new_recurring_external_cost_jpy_per_month: "0"
+  remote_operation: "none"
+  protected_or_default_branch_change: false
+  public_repository_exposure: false
+  release_or_deployment: false
+  production_operation: false
+  material_scope_or_autonomy_change: false
+  authentication_bypass: false
+  captcha_bypass: false
+  terms_circumvention: false
+  impersonation: false
+  private_account_access: false
+  personal_tracking: false
+  stolen_or_leaked_confidential_data: false
+  provenance_concealment: false
+  autonomous_trading: false
+authorization:
+  mode: "ai_autonomous"
+  state: "authorized"
+  authorized_by: "claude-fable-5"
+
+dependencies:
+  depends_on:
+    - "TASK-0204-provider-errors-stage-resume"
+parallel:
+  exclusive_resources:
+    - "codex-sol-session"
+execution:
+  task_type: "complex-code"
+  complexity: "medium"
+  profile: "codex-sol-implementer"
+  reviewer_profile: "sonnet5-code-reviewer"
+  timeout_seconds: "3600"
+  max_attempts: "2"
+implementation:
+  writable_paths:
+    - "src/semiconductor_osint/orchestration/resume.py"
+    - "tests/orchestration/test_stage_resume.py"
+  forbidden_paths:
+    - "src/semiconductor_osint/orchestration/scheduler.py"
+    - "src/semiconductor_osint/orchestration/execution.py"
+    - "src/semiconductor_osint/orchestration/models.py"
+    - "src/semiconductor_osint/orchestration/state.py"
+    - "schemas/**"
+    - "governance/**"
+    - "contracts/**"
+    - "orchestration/**"
+    - ".orchestrator/**"
+acceptance_criteria:
+  - "Context. This task remediates the single blocking finding from TASK-0204's independent review at implementation commit 0259798c9e44c9ab740ad74f092b7096d3558156, which is this task's base commit. The finding: resume.py's _IMPLEMENTATION_FAILURE_STATES contains the bare state string verification_failed, conflating a pre-commit deterministic-test failure (recorded with stage implementation inside _implement_one) with a post-merge full-verification failure (recorded with stage integration inside _integrate, after merge_commit has been set); decide_resume therefore grants implementation resume to a post-merge failure, which would re-run the implementer, re-attempt the merge, and overwrite the merge_commit audit trail, contradicting the recovery runbook."
+  - "decide_resume must refuse automatic resume for a verification_failed state whose stage is integration or whose merge_commit is set: it returns a non-executing decision routed to explicit recovery (the existing no-safe-resume-rule or an equivalent explicit halt reason), and never returns an implementation or integration resume for that shape. merge_commit is never modified by resume decisions."
+  - "A verification_failed state with stage implementation (pre-commit deterministic-test failure, merge_commit null) must keep its existing behavior: implementation resume bounded by max_attempts."
+  - "No other resume semantics change: closed skip, approved-to-integration, review-only resume for review states with a valid implementation_commit, and every max_attempts bound behave exactly as before, and decide_resume remains a pure function."
+  - "New tests in tests/orchestration/test_stage_resume.py cover at minimum: post-merge shape (state verification_failed, stage integration, merge_commit set) yields should_execute False with no implementation resume; pre-commit shape (stage implementation, merge_commit null) still resumes implementation within the bound and is refused at the bound; and the post-merge refusal holds even when attempts are below max_attempts."
+  - "The full existing test suite keeps passing unchanged apart from the new tests; only resume.py and tests/orchestration/test_stage_resume.py are modified."
+tests:
+  commands:
+    - "set PYTHONPATH=src&& python -m unittest discover -s tests -v"
+integration:
+  strategy: "no-ff"
+  integration_order_hint: "normal"
+  trusted_task_branch_push_allowed: false
