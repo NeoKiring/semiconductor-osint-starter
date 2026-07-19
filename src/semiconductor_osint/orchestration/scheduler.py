@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -37,6 +38,7 @@ _REVIEW_VERDICTS = {
     "changes_required",
     "rejected",
 }
+_FULL_COMMIT_HASH = re.compile(r"[0-9a-fA-F]{40}").fullmatch
 
 
 def _review_verdict(final_path: Path, task_id: str) -> str:
@@ -139,6 +141,16 @@ class ParallelScheduler:
         ]
         return violations
 
+    def _stored_base_rejection_reason(self, base_commit: str) -> str | None:
+        """Return why a persisted base is unsafe, or None for a verified commit."""
+        if base_commit == getattr(self.plan, "base_ref", None):
+            return "the value matches the plan's symbolic base_ref"
+        if _FULL_COMMIT_HASH(base_commit) is None:
+            return "the value is not a full 40-hex commit hash"
+        if git(self.root, "cat-file", "-e", f"{base_commit}^{{commit}}", check=False).returncode:
+            return "the commit does not resolve in the repository"
+        return None
+
     def _implement_one(
         self, task_id: str, wave_index: int, base_commit: str, dry_run: bool
     ) -> TaskRuntimeState:
@@ -155,7 +167,18 @@ class ParallelScheduler:
             state.state = "ready"
             self.store.save(state)
             return state
-        if decision.stage == "implementation" and not state.base_commit:
+        if decision.stage != "integration" and state.base_commit:
+            reason = self._stored_base_rejection_reason(state.base_commit)
+            if reason:
+                stale_base = state.base_commit
+                state.base_commit = base_commit
+                state.errors.append(
+                    "Rejected persisted base_commit "
+                    f"{stale_base!r}; substituted wave-start base {base_commit!r}: {reason}"
+                )
+                # Persist the audit record before any worktree can be created.
+                self.store.save(state)
+        elif decision.stage == "implementation":
             state.base_commit = base_commit
         task_base_commit = state.base_commit or base_commit
 
