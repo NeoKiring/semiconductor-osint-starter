@@ -151,13 +151,13 @@ class ParallelScheduler:
         state.wave = wave_index
         state.implementation_profile = route.implementation_profile
         state.reviewer_profile = route.reviewer_profile
-        if decision.stage == "implementation" and not state.base_commit:
-            state.base_commit = base_commit
-        task_base_commit = state.base_commit or base_commit
         if dry_run:
             state.state = "ready"
             self.store.save(state)
             return state
+        if decision.stage == "implementation" and not state.base_commit:
+            state.base_commit = base_commit
+        task_base_commit = state.base_commit or base_commit
 
         if decision.stage == "integration":
             return state
