@@ -53,8 +53,7 @@ def main(argv: list[str] | None = None) -> int:
         sched.cleanup(force=args.force)
         return 0
     if args.command == "recover":
-        print(json.dumps(sched.status(), indent=2))
-        print("Recovery is orchestrator-led: inspect failed states, revise Task/Plan, then rerun.")
+        print(json.dumps(sched.resume_decisions(), indent=2))
         return 0
     return 2
 
