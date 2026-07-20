@@ -1,0 +1,81 @@
+schema_version: "1.2.0"
+task_id: "TASK-0210-dry-run-base-isolation-v2"
+title: "Fail-closed legacy base_commit handling and complete dry-run isolation tests"
+milestone: "M1"
+priority: "P0"
+
+risk:
+  tier: "R0"
+  reasons:
+    - "Local, reversible remediation of TASK-0209 review blocking findings"
+risk_factors:
+  source_public_status: "clear"
+  source_terms_status: "clear"
+  credentials_required: false
+  personal_or_sensitive_data: false
+  destructive_change: false
+  security_boundary_change: false
+  material_dependency_risk: false
+  new_recurring_external_cost_jpy_per_month: "0"
+  remote_operation: "none"
+  protected_or_default_branch_change: false
+  public_repository_exposure: false
+  release_or_deployment: false
+  production_operation: false
+  material_scope_or_autonomy_change: false
+  authentication_bypass: false
+  captcha_bypass: false
+  terms_circumvention: false
+  impersonation: false
+  private_account_access: false
+  personal_tracking: false
+  stolen_or_leaked_confidential_data: false
+  provenance_concealment: false
+  autonomous_trading: false
+authorization:
+  mode: "ai_autonomous"
+  state: "authorized"
+  authorized_by: "claude-fable-5"
+
+dependencies:
+  depends_on:
+    - "TASK-0209-dry-run-base-isolation"
+parallel:
+  exclusive_resources:
+    - "codex-sol-session"
+execution:
+  task_type: "complex-code"
+  complexity: "high"
+  profile: "codex-sol-implementer"
+  reviewer_profile: "sonnet5-code-reviewer"
+  timeout_seconds: "5400"
+  max_attempts: "2"
+implementation:
+  writable_paths:
+    - "src/semiconductor_osint/orchestration/scheduler.py"
+    - "tests/orchestration/test_stage_resume.py"
+    - "tests/orchestration/test_dry_run_isolation.py"
+  forbidden_paths:
+    - "src/semiconductor_osint/orchestration/state.py"
+    - "src/semiconductor_osint/orchestration/completion_summary.py"
+    - "src/semiconductor_osint/orchestration/models.py"
+    - "src/semiconductor_osint/orchestration/resume.py"
+    - "src/semiconductor_osint/orchestration/results.py"
+    - "scripts/**"
+    - "schemas/**"
+    - "governance/**"
+    - "contracts/**"
+    - "orchestration/**"
+    - ".orchestrator/**"
+acceptance_criteria:
+  - "Context. This remediation resolves TASK-0209 (resolves_tasks records this). The base commit 4507e2f24942d9a68b6105ee1330cb496c740176 already contains TASK-0209 attempt 2: dry runs no longer persist base_commit into saved state, and one indirect isolation test exists. Fix exactly the two remaining review blocking findings; nothing else. STRICT SCOPE: only scheduler.py and the two listed test files may change; src/semiconductor_osint/orchestration/state.py and StateStore behavior are untouchable; new tests may live in tests/orchestration/test_dry_run_isolation.py (create it) or test_stage_resume.py."
+  - "Fix 1 fail-closed legacy base handling in scheduler.py. Before trusting state.base_commit as the execution base, validate it: it must be a full 40-hex Git commit hash AND resolve to an existing commit in the repository (verified via git, for example cat-file -e or rev-parse --verify with a ^{commit} suffix). Values equal to main, master, HEAD, plan.base_ref, any non-40-hex string, an unresolvable hash, or any other untrusted legacy value are never used: the wave-start integration branch HEAD passed by run() is used instead, and an append-only audit entry is added to state.errors recording the old value, the substituted value, and the reason. The substitution never increments attempts and never creates a worktree from the stale base. A valid, resolvable, explicitly authorized 40-hex fixed base (the orchestrator's pre-seeded remediation base pattern) is preserved exactly."
+  - "Fix 2 required tests. Add tests covering at minimum: repeated dry runs never pollute the execution base; a real run after a dry run branches from the current integration HEAD; a valid authorized 40-hex base is preserved through dry run and real run; legacy base_commit main is not trusted and is substituted; the substitution is recorded in state.errors; a malformed hash (wrong length or non-hex) is handled fail-closed the same way; dry runs leave attempts unchanged; dry runs create no worktree, no branch, and no implementation commit; closed tasks are never re-executed at scheduler level; and behavior holds under a Windows path containing Japanese characters. Use fakes or temporary repositories; no live agent execution in tests."
+  - "The full existing test suite keeps passing unchanged; deterministic behavior only, no environment-dependent skips for the Windows-path scenario on Windows."
+tests:
+  commands:
+    - "set PYTHONPATH=src&& python -m unittest discover -s tests -v"
+integration:
+  strategy: "no-ff"
+  integration_order_hint: "normal"
+  trusted_task_branch_push_allowed: false

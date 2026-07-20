@@ -1,0 +1,82 @@
+schema_version: "1.2.0"
+task_id: "TASK-0208-completion-summary-fixes"
+title: "Fix the three TASK-0206 review blocking findings in completion summary"
+milestone: "M1"
+priority: "P0"
+
+risk:
+  tier: "R0"
+  reasons:
+    - "Local, reversible remediation of TASK-0206 review blocking findings"
+risk_factors:
+  source_public_status: "clear"
+  source_terms_status: "clear"
+  credentials_required: false
+  personal_or_sensitive_data: false
+  destructive_change: false
+  security_boundary_change: false
+  material_dependency_risk: false
+  new_recurring_external_cost_jpy_per_month: "0"
+  remote_operation: "none"
+  protected_or_default_branch_change: false
+  public_repository_exposure: false
+  release_or_deployment: false
+  production_operation: false
+  material_scope_or_autonomy_change: false
+  authentication_bypass: false
+  captcha_bypass: false
+  terms_circumvention: false
+  impersonation: false
+  private_account_access: false
+  personal_tracking: false
+  stolen_or_leaked_confidential_data: false
+  provenance_concealment: false
+  autonomous_trading: false
+authorization:
+  mode: "ai_autonomous"
+  state: "authorized"
+  authorized_by: "claude-fable-5"
+
+dependencies:
+  depends_on:
+    - "TASK-0210-dry-run-base-isolation-v2"
+    - "TASK-0204-provider-errors-stage-resume"
+    - "TASK-0205-stale-process-recovery"
+parallel:
+  exclusive_resources: []
+execution:
+  task_type: "code"
+  complexity: "medium"
+  profile: "codex-terra-implementer"
+  reviewer_profile: "sonnet5-code-reviewer"
+  timeout_seconds: "3600"
+  max_attempts: "2"
+implementation:
+  writable_paths:
+    - "src/semiconductor_osint/orchestration/completion_summary.py"
+    - "scripts/parallel_orchestrator.py"
+    - "tests/orchestration/**"
+  forbidden_paths:
+    - "src/semiconductor_osint/orchestration/scheduler.py"
+    - "src/semiconductor_osint/orchestration/models.py"
+    - "src/semiconductor_osint/orchestration/state.py"
+    - "src/semiconductor_osint/orchestration/resume.py"
+    - "src/semiconductor_osint/orchestration/results.py"
+    - "schemas/**"
+    - "governance/**"
+    - "contracts/**"
+    - "orchestration/**"
+    - ".orchestrator/**"
+acceptance_criteria:
+  - "Context. This remediation resolves TASK-0206 (resolves_tasks records this). The worktree base already contains TASK-0206 attempt 2's implementation, applied from source commit e8e39c2af89846349e750a52fb341588f5b7a930 onto the current integration HEAD by the orchestrator via an auditable cherry-pick; do not revert or rewrite that base. Fix exactly the three review blocking findings below; do not change scheduler.py or other modules."
+  - "Fix 1 attempt-scoped test outcomes. _test_outcomes must not interpret the task's entire cumulative errors list as the latest result. Determine the effective latest outcome by this priority: the current attempt referenced by state; else the attempt matching the current implementation_commit; else the most recent valid deterministic verification record; else, for legacy states where no deterministic mapping exists, report unknown or unavailable fail-closed. Past attempts' test failures are preserved separately as history (per-attempt entries), never deleted, and never shown as the latest outcome. Expected example: attempt 1 tests failed, attempt 2 passed and produced the current implementation_commit, then the latest outcome is passed and the history records attempt 1 failed / attempt 2 passed."
+  - "Fix 2 CLI atomic-write coverage. Integration tests must drive the real CLI summary path (scripts/parallel_orchestrator.py main with the summary command, or an equivalent entry-point invocation) and verify both completion-summary.json and completion-summary.md are produced through the atomic pipeline (temp file beside the target, flush, fsync where required, os.replace), the final files are complete, and no temporary files remain. Failure-injection tests must show: a failure before os.replace leaves an existing good final file intact and leaves no incomplete final JSON; the temp file outcome is auditable; the CLI exits nonzero; and an incomplete summary is never treated as success."
+  - "Fix 3 long-path-safe mkdir. Every directory creation in the summary output path (write_completion_summary and _write_text_atomic included) first normalizes to an absolute path and applies the same Windows long-path-safe transformation already used for file writes, so mkdir, temp-file creation, os.replace, and cleanup all use one consistent path representation. Tests must cover a Windows worktree-style path containing Japanese characters and a summary output path exceeding 260 characters for both JSON and Markdown, without skipping the scenario on Windows. POSIX behavior is unchanged."
+  - "Deterministic regeneration from identical state stays byte-identical for the JSON output, and all existing completion summary tests keep passing alongside the full suite."
+tests:
+  commands:
+    - "set PYTHONPATH=src&& python -m unittest discover -s tests -v"
+integration:
+  strategy: "no-ff"
+  integration_order_hint: "normal"
+  trusted_task_branch_push_allowed: false

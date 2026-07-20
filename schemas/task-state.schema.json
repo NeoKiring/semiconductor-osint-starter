@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "task-state.schema.json",
+  "title": "Orchestrator task state version 2",
+  "type": "object",
+  "required": [
+    "task_id",
+    "state_schema_version"
+  ],
+  "properties": {
+    "task_id": { "type": "string", "minLength": 1 },
+    "state_schema_version": { "const": "2" },
+    "state": { "type": "string" },
+    "wave": { "type": ["integer", "null"] },
+    "worktree": { "type": ["string", "null"] },
+    "branch": { "type": ["string", "null"] },
+    "base_commit": { "type": ["string", "null"] },
+    "implementation_profile": { "type": ["string", "null"] },
+    "reviewer_profile": { "type": ["string", "null"] },
+    "implementation_commit": { "type": ["string", "null"] },
+    "verdict": { "type": ["string", "null"] },
+    "attempts": { "type": "integer", "minimum": 0 },
+    "errors": { "type": "array", "items": { "type": "string" } },
+    "logs": { "type": "array", "items": { "type": "string" } },
+    "resolves_tasks": { "type": "array", "items": { "type": "string" } },
+    "supersedes_tasks": { "type": "array", "items": { "type": "string" } },
+    "resolved_by": { "type": ["string", "null"] },
+    "superseded_by": { "type": ["string", "null"] },
+    "closure_reason": { "type": ["string", "null"] },
+    "stage": { "type": ["string", "null"] },
+    "last_error_category": { "type": ["string", "null"] },
+    "merge_commit": { "type": ["string", "null"] },
+    "process": { "type": ["object", "null"] }
+  },
+  "additionalProperties": true
+}

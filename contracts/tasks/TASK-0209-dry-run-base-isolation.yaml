@@ -1,0 +1,84 @@
+schema_version: "1.2.0"
+task_id: "TASK-0209-dry-run-base-isolation"
+title: "Isolate dry-run planning state from real-run base commit resolution"
+milestone: "M1"
+priority: "P0"
+
+risk:
+  tier: "R0"
+  reasons:
+    - "Local, reversible scheduler remediation; no external effects"
+risk_factors:
+  source_public_status: "clear"
+  source_terms_status: "clear"
+  credentials_required: false
+  personal_or_sensitive_data: false
+  destructive_change: false
+  security_boundary_change: false
+  material_dependency_risk: false
+  new_recurring_external_cost_jpy_per_month: "0"
+  remote_operation: "none"
+  protected_or_default_branch_change: false
+  public_repository_exposure: false
+  release_or_deployment: false
+  production_operation: false
+  material_scope_or_autonomy_change: false
+  authentication_bypass: false
+  captcha_bypass: false
+  terms_circumvention: false
+  impersonation: false
+  private_account_access: false
+  personal_tracking: false
+  stolen_or_leaked_confidential_data: false
+  provenance_concealment: false
+  autonomous_trading: false
+authorization:
+  mode: "ai_autonomous"
+  state: "authorized"
+  authorized_by: "claude-fable-5"
+
+dependencies:
+  depends_on:
+    - "TASK-0204-provider-errors-stage-resume"
+parallel:
+  exclusive_resources: []
+execution:
+  task_type: "code"
+  complexity: "medium"
+  profile: "codex-terra-implementer"
+  reviewer_profile: "sonnet5-code-reviewer"
+  timeout_seconds: "3600"
+  max_attempts: "2"
+implementation:
+  writable_paths:
+    - "src/semiconductor_osint/orchestration/scheduler.py"
+    - "tests/orchestration/test_stage_resume.py"
+    - "tests/orchestration/test_dry_run*.py"
+  forbidden_paths:
+    - "src/semiconductor_osint/orchestration/completion_summary.py"
+    - "src/semiconductor_osint/orchestration/models.py"
+    - "src/semiconductor_osint/orchestration/state.py"
+    - "src/semiconductor_osint/orchestration/resume.py"
+    - "scripts/**"
+    - "schemas/**"
+    - "governance/**"
+    - "contracts/**"
+    - "orchestration/**"
+    - ".orchestrator/**"
+acceptance_criteria:
+  - "Context. This remediation fixes the orchestration defect that invalidated TASK-0206 attempt 1: ParallelScheduler.run passes plan.base_ref (typically the symbolic ref main) as the wave base during dry_run, and _implement_one persists it into state.base_commit ('state.base_commit = base_commit' when empty, then saves state 'ready'); a later real run resolves 'state.base_commit or base_commit' and therefore branches the task worktree from main instead of the wave-start integration HEAD, producing a tree that lacks all previously merged plan work."
+  - "A dry run must never persist a base_commit value that a later real run will trust: either dry_run stops writing base_commit into saved state entirely, or dry-run-derived values are stored under an explicitly non-authoritative marker attribute that real runs ignore. Choose one mechanism and apply it consistently; no silent heuristics."
+  - "A real run resolves the base for a task with no authorized fixed base as the integration branch HEAD at the start of that task's wave. A legacy state file whose base_commit is main (or any symbolic ref rather than a commit hash) left over from an old dry run is treated fail-closed as not authoritative and is not reused; the wave-start integration HEAD is used instead and the substitution is recorded in the state errors for audit."
+  - "An explicitly authorized fixed base (a concrete commit hash deliberately pre-seeded by the orchestrator, as used for remediation tasks branching from a prior task's tip) remains honored exactly as today. The implementation must distinguish authorized fixed bases from dry-run leftovers deterministically (for example: a value equal to plan.base_ref or not resolvable as a 40-hex commit id is never authoritative)."
+  - "Dry runs never increment attempts, never create worktrees or branches, never invoke agents, and never record an implementation commit; these invariants are asserted by tests."
+  - "Closed tasks are never re-executed by either dry or real runs (existing behavior, kept covered)."
+  - "Tests cover at minimum: a real run after a dry run does not reuse plan.base_ref main; the real run branches from the current integration HEAD captured at wave start; repeated dry runs do not pollute the execution base; an explicitly authorized 40-hex fixed base is preserved; a legacy state carrying only base_commit main is handled fail-closed with the substitution recorded; dry runs leave attempts unchanged; closed tasks are not re-executed; and the behavior holds under a Windows path containing Japanese characters."
+  - "Only scheduler.py and the listed test files change; completion-summary code is untouched. The full existing test suite keeps passing."
+  - "STRICT SCOPE (attempt-1 rejection cause): src/semiconductor_osint/orchestration/state.py must NOT be modified; StateStore's directory-creation behavior is explicitly out of scope, and tests must not assert that StateStore refrains from creating its state directory. Achieve dry-run base isolation entirely within scheduler.py (for example by not saving dry-run-derived base_commit into persistent state, or by ignoring non-40-hex/base_ref-equal values at real-run time). Any change outside the three writable paths fails the deterministic scope gate."
+tests:
+  commands:
+    - "set PYTHONPATH=src&& python -m unittest discover -s tests -v"
+integration:
+  strategy: "no-ff"
+  integration_order_hint: "normal"
+  trusted_task_branch_push_allowed: false

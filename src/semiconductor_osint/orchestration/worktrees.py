@@ -11,7 +11,15 @@ class GitError(RuntimeError):
 
 
 def git(root: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
-    cp = subprocess.run(["git", *args], cwd=root, text=True, capture_output=True, check=False)
+    cp = subprocess.run(
+        ["git", *args],
+        cwd=root,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        capture_output=True,
+        check=False,
+    )
     if check and cp.returncode:
         raise GitError(f"git {' '.join(args)} failed: {cp.stderr.strip()}")
     return cp
