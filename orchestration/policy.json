@@ -47,6 +47,6 @@
   "full_verify_command": [
    "cmd",
    "/c",
-   "set PYTHONPATH=src&& C:\\Users\\nomak\\Desktop\\Git\\12_OSINT投資インテリジェンス\\V1.2.2\\semiconductor-osint-starter\\.venv\\Scripts\\python.exe scripts/verify.py"
+   "set PYTHONPATH=src&& set PYTHONPYCACHEPREFIX=C:\\Users\\nomak\\AppData\\Local\\Temp\\osint-pyc&& C:\\Users\\nomak\\Desktop\\Git\\12_OSINT投資インテリジェンス\\V1.2.2\\semiconductor-osint-starter\\.venv\\Scripts\\python.exe scripts/verify.py"
   ]
 }
