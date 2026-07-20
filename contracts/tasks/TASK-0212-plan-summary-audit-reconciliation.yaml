@@ -1,0 +1,99 @@
+schema_version: "1.2.0"
+task_id: "TASK-0212-plan-summary-audit-reconciliation"
+title: "Post-completion audit reconciliation: plan Task completeness and resolution-aware summary"
+milestone: "M1"
+priority: "P0"
+
+risk:
+  tier: "R0"
+  reasons:
+    - "Local, reversible audit-artifact correction; no external effects; no destructive rewrite"
+risk_factors:
+  source_public_status: "clear"
+  source_terms_status: "clear"
+  credentials_required: false
+  personal_or_sensitive_data: false
+  destructive_change: false
+  security_boundary_change: false
+  material_dependency_risk: false
+  new_recurring_external_cost_jpy_per_month: "0"
+  remote_operation: "none"
+  protected_or_default_branch_change: false
+  public_repository_exposure: false
+  release_or_deployment: false
+  production_operation: false
+  material_scope_or_autonomy_change: false
+  authentication_bypass: false
+  captcha_bypass: false
+  terms_circumvention: false
+  impersonation: false
+  private_account_access: false
+  personal_tracking: false
+  stolen_or_leaked_confidential_data: false
+  provenance_concealment: false
+  autonomous_trading: false
+authorization:
+  mode: "ai_autonomous"
+  state: "authorized"
+  authorized_by: "claude-fable-5"
+
+dependencies:
+  depends_on: []
+parallel:
+  exclusive_resources:
+    - "codex-sol-session"
+execution:
+  task_type: "post-completion-audit-remediation"
+  complexity: "high"
+  profile: "codex-sol-implementer"
+  reviewer_profile: "sonnet5-code-reviewer"
+  timeout_seconds: "5400"
+  max_attempts: "2"
+implementation:
+  writable_paths:
+    - "orchestration/plans/PLAN-0002-harness-hardening.json"
+    - "src/semiconductor_osint/orchestration/completion_summary.py"
+    - "tests/orchestration/test_completion_summary.py"
+    - "tests/orchestration/test_completion_summary_outcomes.py"
+    - "tests/orchestration/test_planner.py"
+  forbidden_paths:
+    - "src/semiconductor_osint/orchestration/scheduler.py"
+    - "src/semiconductor_osint/orchestration/state.py"
+    - "src/semiconductor_osint/orchestration/models.py"
+    - "src/semiconductor_osint/orchestration/planner.py"
+    - "src/semiconductor_osint/orchestration/resume.py"
+    - "src/semiconductor_osint/orchestration/results.py"
+    - "src/semiconductor_osint/orchestration/attempt_logs.py"
+    - "schemas/**"
+    - "governance/**"
+    - "contracts/tasks/TASK-0201*.yaml"
+    - "contracts/tasks/TASK-0202*.yaml"
+    - "contracts/tasks/TASK-0203*.yaml"
+    - "contracts/tasks/TASK-0204*.yaml"
+    - "contracts/tasks/TASK-0205*.yaml"
+    - "contracts/tasks/TASK-0206*.yaml"
+    - "contracts/tasks/TASK-0207*.yaml"
+    - "contracts/tasks/TASK-0208*.yaml"
+    - "contracts/tasks/TASK-0209*.yaml"
+    - "contracts/tasks/TASK-0210*.yaml"
+    - "contracts/tasks/TASK-0211*.yaml"
+    - ".orchestrator/state/**"
+    - ".orchestrator/logs/**"
+acceptance_criteria:
+  - "Context (post-completion audit, not a chained remediation). PLAN-0002 has already been merged to main (main's HEAD is a --no-ff merge of ai/integration/plan-0002's prior tip). A human audit of the merged artifacts, performed before tagging v1.2.3-plan0002, found that TASK-0207-resume-stage-disambiguation - which was actually implemented, independently reviewed (approved), and merged into ai/integration/plan-0002 at commit 3ebdc43d0e189462247e932f623e9605ff84ea47 (implementation commit 3cead29792fe06610f97edf822677f8040f7c542) - is absent from orchestration/plans/PLAN-0002-harness-hardening.json's tasks and integration_order arrays, and is therefore silently absent from every completion summary ever generated. This task fixes the plan definition and the summary generator; it does not touch any existing Task's state, logs, verdict, attempts, or implementation/merge commit."
+  - "Fix 1 (plan Task completeness, evidence-based position, not guessed). Add TASK-0207-resume-stage-disambiguation to both plan.tasks and plan.integration_order at the position verified by `git log --oneline --first-parent ai/integration/plan-0002`: immediately after TASK-0205-stale-process-recovery and before TASK-0209-dry-run-base-isolation (the merge commit 3ebdc43 for TASK-0207 sits between TASK-0205's merge 6908dfe and the TASK-0208/0209/0210 contracts-and-plan-extension commit 4b3beaf in the branch's first-parent history; this is the sole verified position). The resulting order is: TASK-0201, TASK-0202, TASK-0203, TASK-0204, TASK-0205, TASK-0207, TASK-0209, TASK-0210, TASK-0208, TASK-0211, TASK-0206 (11 tasks)."
+  - "Fix 1 (audit trail for the amendment). Add a new top-level array field named amendments to the plan JSON (or an equivalent explicitly-versioned change-log field; do not silently rewrite tasks/integration_order without a recorded reason). Each amendment entry must record at minimum: amendment_id, reason, omitted_task_id (TASK-0207-resume-stage-disambiguation), discovery_date, evidence (an object citing the task's state file state=closed, implementation_commit=3cead29792fe06610f97edf822677f8040f7c542, merge_commit=3ebdc43d0e189462247e932f623e9605ff84ea47, resolves_tasks=[TASK-0204-provider-errors-stage-resume], and the git first-parent evidence used to place it), and amendment_commit (left as a placeholder string such as PENDING if the commit hash cannot be known before the commit is made; the orchestrator will reconcile this after committing, as a separate append-only follow-up note in the Task's own audit trail - do not fabricate a commit hash)."
+  - "Fix 2 (Task-enumeration completeness check in build_completion_summary, completion_summary.py only). Before building the summary, compare plan.task_ids against every TASK-*.json file actually present in .orchestrator/state/<plan_id>/. Any task present in state but absent from the plan's task list must never be silently included as if authorized, and must never be silently dropped either: (a) if the plan JSON's amendments array records it as an authorized post-hoc addition, it is included in the summary as a normal task; (b) otherwise, generation must fail closed - raise a distinct, clearly-named exception (for example PlanTaskEnumerationError) rather than returning a partial or silently-wrong summary; the CLI/scheduler caller must surface this as a nonzero exit, never a false success. A state directory task that is neither in plan.task_ids nor in a recorded amendment must never be fabricated into the summary output by inferring authorization from its own resolves_tasks/resolved_by fields alone."
+  - "Fix 3 (resolution-aware unresolved determination, completion_summary.py only). A task must NOT appear as unresolved when all of the following hold: its own state is closed, closure_reason is resolved_by_followup (or an equivalent recorded resolution marker), resolved_by names another task, that other task's own state is closed, that other task's verdict is an approved-family verdict (approved or approved_with_non_blocking_findings), that other task recorded a merge_commit, and that merge_commit is reachable from the plan's current integration HEAD (verified via git merge-base --is-ancestor or equivalent, not merely asserted). When every condition holds, the task's resolution_status must read something like resolved_by_followup and its current_unresolved must be empty; when the chain is incomplete for any reason, the task remains conservatively unresolved and the reason must be visible in the output (do not silently mark something resolved on a partial chain)."
+  - "Fix 4 (current vs historical findings, completion_summary.py only). The reviewer-verdict/blocking-findings selection (currently the _review helper) must select the review result for the LATEST attempt only, using the same commit-anchored or attempt-number-anchored logic already used by _test_summary for test outcomes (an implementation_commit match, or the highest attempt number when commit matching is not decidable) - not a naive last-object-wins loop over enumerate_log_attempts, which is order-dependent and can select an older archived attempt over the current one when a flat legacy-shape directory and numbered attempt directories coexist for the same task (this is the demonstrated defect behind TASK-0201's misreport). Each task's output must separate current_unresolved (from the winning/latest attempt only) from historical_blocking_findings and historical_non_blocking_findings (every prior attempt's findings, preserved, never deleted, clearly attributed to their attempt number). For TASK-0201-existing-fixes-regression specifically: attempt 1's changes_required blocking finding must appear only in historical_blocking_findings, and current_unresolved must be empty given its attempt-2 approved verdict."
+  - "Fix 5 (summary schema completeness, JSON and Markdown, completion_summary.py only). Each task entry in both completion-summary.json and completion-summary.md must include at minimum: task_id, state, implementation profile and actually-resolved model, reviewer profile and actually-resolved model, verdict, attempts, implementation_commit, merge_commit, resolves_tasks, resolved_by, closure_reason, resolution_status, current_unresolved, historical_blocking_findings, historical_non_blocking_findings, current test outcome (per command), test_history, provider_failure_categories, and human_interventions. The Markdown rendering must present the same fields in a human-readable form; the set of task_ids present in the JSON and in the Markdown must be identical."
+  - "No existing Task's state file, log file, attempts count, verdict, implementation_commit, merge_commit, or review result is read in a way that mutates it, and none is modified. PLAN-0001's state, logs, and summaries are never read or written by this task. Deterministic regeneration from identical state and logs remains byte-identical for the JSON output (Markdown remains UTF-8 and human-readable); regenerating multiple times in sequence produces identical bytes each time."
+  - "MANDATORY end-to-end test against the real artifacts (attempt-1 rejection cause): at least one test must call build_completion_summary (or write_completion_summary against a temporary copy) using the ACTUAL orchestration/plans/PLAN-0002-harness-hardening.json plan file and the ACTUAL contracts/tasks/*.yaml contracts in this repository - not only synthetic fixtures with invented task IDs. This test must assert, from the real data: TASK-0207-resume-stage-disambiguation is present in the resulting summary; TASK-0204 shows resolution_status resolved_by_followup with resolved_by TASK-0207; TASK-0209 resolved_by TASK-0210; TASK-0208 resolved_by TASK-0211; TASK-0206 resolved_by TASK-0208. It may read the real .orchestrator/state directory (read-only) since that is what the generator does in production; it must not write into or mutate .orchestrator/state or .orchestrator/logs."
+  - "Required tests (fixtures may reuse or synthesize copies of the real attempt-scoped and legacy-flat log shapes already present in this repository; never write into the live .orchestrator/state or .orchestrator/logs trees from a test): plan Task count is 11; TASK-0207 present in the JSON summary; TASK-0207 present in the Markdown summary; a plan/state mismatch (an unauthorized state-only task) is detected and generation fails closed rather than silently including or silently dropping it; TASK-0204 shows resolution_status resolved_by_followup with resolved_by TASK-0207; TASK-0209 resolved by TASK-0210; TASK-0208 resolved by TASK-0211; TASK-0206 resolved by TASK-0208; TASK-0201's historical attempt-1 blocking finding is never in current_unresolved; historical findings are preserved and attributed to their attempt; resolves_tasks/resolved_by/closure_reason appear in the JSON; the same fields appear in the Markdown; the JSON and Markdown task_id sets are identical; two consecutive generations from the same state and logs are byte-identical for JSON; Markdown output is valid UTF-8; a fixture using a Windows-style path containing Japanese characters exceeding typical length behaves correctly; the full existing test suite (including test_planner.py's plan-shape assertions, updated for the 11-task order) keeps passing."
+tests:
+  commands:
+    - "set PYTHONPATH=src&& python -m unittest discover -s tests -v"
+integration:
+  strategy: "no-ff"
+  integration_order_hint: "last"
+  trusted_task_branch_push_allowed: false
