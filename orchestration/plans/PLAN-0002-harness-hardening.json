@@ -52,7 +52,7 @@
           "verified_position": "immediately after TASK-0205-stale-process-recovery and before TASK-0209-dry-run-base-isolation"
         }
       },
-      "amendment_commit": "PENDING"
+      "amendment_commit": "483fdc51bfa6f5effc3740a20c528a58fb35b91d"
     }
   ]
 }
