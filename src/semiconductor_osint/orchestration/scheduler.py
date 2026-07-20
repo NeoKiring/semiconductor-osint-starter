@@ -1,16 +1,27 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from .attempt_logs import deduplicate_log_paths
+from .completion_summary import write_completion_summary
 from .execution import run_agent, run_test_commands, worktree_environment
 from .models import PlanSpec, Route, TaskRuntimeState, TaskSpec
 from .planner import build_waves, load_tasks, validate_plan
 from .provider_errors import ProviderErrorCategory, classify_agent_failure
+from .process_registry import (
+    ProcessDescriptor,
+    StdlibProcessInfoProvider,
+    detect_stale,
+    fingerprint_command,
+    local_host,
+    update_heartbeat,
+)
 from .resume import decide_resume
 from .routing import load_routing, route_task
 from .state import StateStore
@@ -85,6 +96,33 @@ class ParallelScheduler:
             root, plan.plan_id, plan.integration_branch, self.policy["worktree_parent_name"]
         )
         self.waves = build_waves(root, plan, self.tasks)
+
+    @staticmethod
+    def _register_process(state: TaskRuntimeState, stage: str) -> None:
+        """Record this local scheduler as the agent-stage owner; never control it."""
+        now = datetime.now(UTC).isoformat()
+        process_start = StdlibProcessInfoProvider().start_time(os.getpid()) or now
+        descriptor = ProcessDescriptor(
+            pid=os.getpid(),
+            process_start_time=process_start,
+            host=local_host(),
+            stage=stage,
+            command_fingerprint=fingerprint_command(f"agent:{state.task_id}:{stage}"),
+            heartbeat_at=now,
+            agent_kind="cli_agent",
+        )
+        state.process = descriptor.to_dict()
+
+    def _heartbeat_and_clear_process(self, state: TaskRuntimeState) -> None:
+        if state.process:
+            try:
+                descriptor = ProcessDescriptor.from_dict(state.process)
+                # Persist a final heartbeat before finalizing the completed stage.
+                state.process = update_heartbeat(descriptor, datetime.now(UTC)).to_dict()
+                self.store.save(state)
+            except (KeyError, TypeError, ValueError):
+                pass
+        state.process = None
 
     def validate(self) -> list[str]:
         return [
@@ -204,6 +242,7 @@ class ParallelScheduler:
         state.stage = "implementation"
         state.last_error_category = None
         state.attempts += 1
+        self._register_process(state, "implementation")
         self.store.save(state)
         result = run_agent(
             self.root,
@@ -217,6 +256,7 @@ class ParallelScheduler:
         state.logs = deduplicate_log_paths(
             state.logs, (result.stdout_path, result.stderr_path, result.final_path)
         )
+        self._heartbeat_and_clear_process(state)
         if result.returncode:
             state.state = "implementation_failed"
             state.errors.append(f"implementation exit {result.returncode}")
@@ -271,6 +311,7 @@ class ParallelScheduler:
         state.state = "reviewing"
         state.stage = "review"
         state.last_error_category = None
+        self._register_process(state, "review")
         self.store.save(state)
         review = run_agent(
             self.root, self.plan.plan_id, task, route, worktree, "review", base_commit
@@ -278,6 +319,7 @@ class ParallelScheduler:
         state.logs = deduplicate_log_paths(
             state.logs, (review.stdout_path, review.stderr_path, review.final_path)
         )
+        self._heartbeat_and_clear_process(state)
         if review.returncode:
             state.state = "review_failed"
             state.errors.append(f"review exit {review.returncode}")
@@ -379,10 +421,31 @@ class ParallelScheduler:
             blockers = [self.store.load(t) for t in wave if self.store.load(t).state != "closed"]
             if blockers:
                 break
-        return [self.store.load(task_id) for task_id in self.plan.task_ids]
+        final_states = [self.store.load(task_id) for task_id in self.plan.task_ids]
+        if not dry_run and all(state.state == "closed" for state in final_states):
+            write_completion_summary(self.root, self.plan)
+        return final_states
 
     def status(self) -> list[dict]:
-        return [self.store.load(task_id).to_dict() for task_id in self.plan.task_ids]
+        output: list[dict] = []
+        for task_id in self.plan.task_ids:
+            state = self.store.load(task_id)
+            item = state.to_dict()
+            if state.process:
+                try:
+                    result = detect_stale(
+                        ProcessDescriptor.from_dict(state.process), timedelta(hours=2)
+                    )
+                    item["stale_process"] = {"stale": result.stale, "reasons": list(result.reasons)}
+                except (KeyError, TypeError, ValueError):
+                    item["stale_process"] = {"stale": True, "reasons": ["invalid_descriptor"]}
+            else:
+                item["stale_process"] = None
+            output.append(item)
+        return output
+
+    def write_completion_summary(self) -> tuple[Path, Path]:
+        return write_completion_summary(self.root, self.plan)
 
     def cleanup(self, force: bool = False) -> None:
         for task_id in self.plan.task_ids:

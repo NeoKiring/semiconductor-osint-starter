@@ -24,7 +24,7 @@ def scheduler(path: str) -> ParallelScheduler:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("validate", "waves", "status", "cleanup", "recover"):
+    for name in ("validate", "waves", "status", "cleanup", "recover", "summary"):
         p = sub.add_parser(name)
         p.add_argument("--plan", required=True)
         if name == "cleanup":
@@ -54,6 +54,15 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "recover":
         print(json.dumps(sched.resume_decisions(), indent=2))
+        return 0
+    if args.command == "summary":
+        try:
+            json_path, markdown_path = sched.write_completion_summary()
+        except OSError as error:
+            print(f"summary write failed: {error}", file=sys.stderr)
+            return 1
+        print(json_path)
+        print(markdown_path)
         return 0
     return 2
 
