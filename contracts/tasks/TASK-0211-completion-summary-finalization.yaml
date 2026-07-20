@@ -1,0 +1,84 @@
+schema_version: "1.2.0"
+task_id: "TASK-0211-completion-summary-finalization"
+title: "Deterministic attempt-scoped test outcomes and Markdown-only failure injection"
+milestone: "M1"
+priority: "P0"
+
+risk:
+  tier: "R0"
+  reasons:
+    - "Local, reversible remediation of TASK-0208 review blocking findings"
+risk_factors:
+  source_public_status: "clear"
+  source_terms_status: "clear"
+  credentials_required: false
+  personal_or_sensitive_data: false
+  destructive_change: false
+  security_boundary_change: false
+  material_dependency_risk: false
+  new_recurring_external_cost_jpy_per_month: "0"
+  remote_operation: "none"
+  protected_or_default_branch_change: false
+  public_repository_exposure: false
+  release_or_deployment: false
+  production_operation: false
+  material_scope_or_autonomy_change: false
+  authentication_bypass: false
+  captcha_bypass: false
+  terms_circumvention: false
+  impersonation: false
+  private_account_access: false
+  personal_tracking: false
+  stolen_or_leaked_confidential_data: false
+  provenance_concealment: false
+  autonomous_trading: false
+authorization:
+  mode: "ai_autonomous"
+  state: "authorized"
+  authorized_by: "claude-fable-5"
+
+dependencies:
+  depends_on:
+    - "TASK-0208-completion-summary-fixes"
+parallel:
+  exclusive_resources:
+    - "codex-sol-session"
+execution:
+  task_type: "complex-code"
+  complexity: "high"
+  profile: "codex-sol-implementer"
+  reviewer_profile: "sonnet5-code-reviewer"
+  timeout_seconds: "5400"
+  max_attempts: "2"
+implementation:
+  writable_paths:
+    - "src/semiconductor_osint/orchestration/completion_summary.py"
+    - "scripts/parallel_orchestrator.py"
+    - "tests/orchestration/test_completion_summary.py"
+    - "tests/orchestration/test_completion_summary_outcomes.py"
+  forbidden_paths:
+    - "src/semiconductor_osint/orchestration/scheduler.py"
+    - "src/semiconductor_osint/orchestration/state.py"
+    - "src/semiconductor_osint/orchestration/models.py"
+    - "src/semiconductor_osint/orchestration/resume.py"
+    - "src/semiconductor_osint/orchestration/results.py"
+    - "src/semiconductor_osint/orchestration/attempt_logs.py"
+    - "schemas/**"
+    - "governance/**"
+    - "contracts/**"
+    - "orchestration/**"
+    - ".orchestrator/**"
+acceptance_criteria:
+  - "Context. This is the final automatic remediation of PLAN-0002; it resolves TASK-0208 (resolves_tasks records this) by fixing exactly the two blocking findings left at TASK-0208 attempt 2 (base commit 91c85878b05088cb08399c5bdb24bfc13ce594a6). STRICT SCOPE: only the four writable paths; scheduler.py, state.py and every other module are untouchable; no unrelated refactoring. Modify scripts/parallel_orchestrator.py only if genuinely needed."
+  - "Audited reality the implementation MUST respect: implementation.final.json files are free-text agent last-messages containing NO commit identifiers (the scheduler creates the git commit after the agent exits, so a per-attempt commit id is never present in legacy logs); attempt directories number every agent invocation per task (an implementation attempt may be attempt-001 and its review attempt-002, a retry implementation attempt-003 and its review attempt-004); TaskRuntimeState carries only implementation_commit for the current attempt. Phantom state keys such as current_attempt, attempt_history, attempt_records, verification_records, verifications are never written by any component and must not be relied upon (the TASK-0208 attempt-2 rejection cause)."
+  - "Fix 1 deterministic attempt-scoped test outcomes. Derive the latest test outcome from data that actually exists: state.implementation_commit, the attempt-NNN directories, each attempt's implementation.final.json (existence and completeness via the results reader), any commit or artifact identifier genuinely recorded in those files, deterministic test result records where they exist, and attempt numbers. Priority: (1) an attempt whose recorded identifier matches state.implementation_commit; (2) within a matching attempt, the newest complete deterministic test result; (3) adopt a result as current ONLY when the commit-to-attempt mapping is uniquely determined; (4) when the mapping is multiple, missing, incomplete, or contradictory, fail-closed to unknown; (5) prior attempts' failures are preserved as separate history entries, never deleted and never shown as the current outcome. Forbidden behaviors: inferring the latest result from the cumulative errors list; selecting the current result purely by the largest attempt number; assuming nonexistent state keys; adopting a passed result from an attempt whose commit does not match; guessing passed when the mapping is undecidable. Given the audited reality above, legacy logs without identifiers MUST yield unknown (fail-closed) with full history - an honest unknown with history is correct, a guessed passed is a defect."
+  - "Fix 1 required tests (fixtures may synthesize attempt directories and final.json files): (a) attempt-1 failed / attempt-2 passed with a mapping identifying attempt 2 as current: current=passed, attempt-1 failure in history; (b) attempt-1 passed / attempt-2 failed with attempt 2 current: current=failed; (c) provider failure in a past attempt with tests passed in the current attempt: provider failure in history, current=passed; (d) no attempt maps to implementation_commit: unknown; (e) multiple attempts map to the same commit without unique determination: unknown fail-closed; (f) incomplete implementation.final.json is never adopted; (g) legacy logs with no commit-mapping information: unknown fail-closed; (h) a regression fixture replicating TASK-0206's real attempt-scoped log shape (implementation at attempt-001/003, review at attempt-002/004, free-text final.json without identifiers) yielding unknown with full history; (i) determinism - identical state and logs always produce identical summary output."
+  - "Fix 2 Markdown-only failure injection. Replace or augment the shared-os.replace approach with an injection that targets ONLY the Markdown _write_text_atomic path (for example by patching the replace call used by _write_text_atomic specifically, or injecting via a seam that the JSON writer does not share). Tests must verify: completion-summary.json is finalized and remains complete; the Markdown temp file is created; the failure fires only at or immediately before the Markdown os.replace; an existing good completion-summary.md is not corrupted; no incomplete completion-summary.md is left at the final path; the CLI or write_completion_summary reports non-success; the temp-file outcome is auditable per spec; a rerun recovers and writes the Markdown normally; and the existing JSON-side injection test still passes. A test whose injected failure fires first on the JSON write does not satisfy this contract."
+  - "No regressions of the 91c8587 baseline: CLI summary command, JSON and Markdown generation, atomic write with flush/fsync/os.replace, Windows long-path-safe mkdir, real writes to Japanese-character paths exceeding 260 characters, non-vacuous long-path tests that mock neither _atomic_path nor mkdir, deterministic regeneration, and POSIX behavior all keep passing, alongside the full existing suite."
+tests:
+  commands:
+    - "set PYTHONPATH=src&& python -m unittest discover -s tests -v"
+integration:
+  strategy: "no-ff"
+  integration_order_hint: "normal"
+  trusted_task_branch_push_allowed: false

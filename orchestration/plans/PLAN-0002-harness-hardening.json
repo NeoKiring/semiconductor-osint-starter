@@ -14,6 +14,7 @@
     "TASK-0209-dry-run-base-isolation",
     "TASK-0210-dry-run-base-isolation-v2",
     "TASK-0208-completion-summary-fixes",
+    "TASK-0211-completion-summary-finalization",
     "TASK-0206-plan-completion-summary"
   ],
   "integration_order": [
@@ -25,6 +26,7 @@
     "TASK-0209-dry-run-base-isolation",
     "TASK-0210-dry-run-base-isolation-v2",
     "TASK-0208-completion-summary-fixes",
+    "TASK-0211-completion-summary-finalization",
     "TASK-0206-plan-completion-summary"
   ]
 }
