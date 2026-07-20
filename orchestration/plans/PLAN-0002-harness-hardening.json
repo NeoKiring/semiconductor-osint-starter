@@ -53,6 +53,20 @@
         }
       },
       "amendment_commit": "483fdc51bfa6f5effc3740a20c528a58fb35b91d"
+    },
+    {
+      "amendment_id": "AMEND-0002-authorize-task-0212-audit-task",
+      "reason": "TASK-0212 itself performed real, reviewed, merged work (this very reconciliation) but was deliberately kept out of plan.tasks/integration_order because it edits that listing (self-reference). Its own completeness check (Fix 2, added by this task) correctly detected its state file as unauthorized and failed closed on the first regeneration attempt, proving the check works. Recording it here restores enumeration completeness rather than silently excluding real, audited work.",
+      "omitted_task_id": "TASK-0212-plan-summary-audit-reconciliation",
+      "discovery_date": "2026-07-20",
+      "evidence": {
+        "state": "closed",
+        "implementation_commit": "0de8bbbf0420baf4f14edf0f3a92b942ad2306e9",
+        "merge_commit": "483fdc51bfa6f5effc3740a20c528a58fb35b91d",
+        "resolves_tasks": [],
+        "note": "Not part of the automatic remediation DAG; an explicit human-owner-approved post-completion audit task, executed via an independent orchestrator-led driver rather than ParallelScheduler.run."
+      },
+      "amendment_commit": "PENDING"
     }
   ]
 }
