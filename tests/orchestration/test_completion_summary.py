@@ -5,6 +5,7 @@ import importlib.util
 import os
 import re
 import shutil
+import subprocess
 import tempfile
 import unittest
 from dataclasses import replace
@@ -15,10 +16,14 @@ from unittest.mock import patch
 from semiconductor_osint.orchestration.completion_summary import (
     PlanTaskEnumerationError,
     _atomic_path,
+    _markdown,
     build_completion_summary,
     write_completion_summary,
 )
 from semiconductor_osint.orchestration.models import PlanSpec, TaskSpec
+
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def task(root: Path) -> TaskSpec:
@@ -289,6 +294,73 @@ class CompletionSummaryTests(unittest.TestCase):
             self.assertEqual({item["task_id"] for item in summary["tasks"]}, set(re.findall(r"^### (TASK-[^ ]+)", markdown, re.MULTILINE)))
             for label in ("Resolves tasks", "Resolved by", "Closure reason", "Current test outcome"):
                 self.assertIn(f"- {label}:", markdown)
+
+    def test_real_plan0002_artifacts_reconcile_all_followups(self) -> None:
+        """Exercise the amended plan, real contracts, and immutable live audit artifacts."""
+        # Preserve a short mapped-drive spelling when the Windows harness
+        # supplies one; Path.resolve() would expand it back beyond MAX_PATH.
+        repo_view = Path.cwd() if (Path.cwd() / "contracts/tasks").is_dir() else ROOT
+        plan_path = repo_view / "orchestration/plans/PLAN-0002-harness-hardening.json"
+        plan = PlanSpec.load(plan_path)
+        common_dir = Path(
+            subprocess.run(
+                ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                cwd=repo_view,
+                check=True,
+                capture_output=True,
+                encoding="utf-8",
+            ).stdout.strip()
+        )
+        artifact_root = common_dir.parent
+        live_state = artifact_root / ".orchestrator/state" / plan.plan_id
+        live_logs = artifact_root / ".orchestrator/logs" / plan.plan_id
+        self.assertTrue(live_state.is_dir(), "real PLAN-0002 state artifacts are required")
+        self.assertTrue(live_logs.is_dir(), "real PLAN-0002 log artifacts are required")
+
+        temporary_parent = repo_view if len(str(repo_view)) < 100 else None
+        with tempfile.TemporaryDirectory(dir=temporary_parent) as temporary:
+            root = Path(temporary)
+            (root / ".git").write_text(f"gitdir: {common_dir.as_posix()}\n", encoding="utf-8")
+            shutil.copytree(repo_view / "contracts/tasks", root / "contracts/tasks")
+            (root / "governance").mkdir()
+            shutil.copy2(repo_view / "governance/model_routing.json", root / "governance/model_routing.json")
+            copied_state = root / ".orchestrator/state" / plan.plan_id
+            copied_logs = root / ".orchestrator/logs" / plan.plan_id
+            copied_state.mkdir(parents=True)
+            copied_logs.mkdir(parents=True)
+            for task_id in plan.task_ids:
+                shutil.copy2(live_state / f"{task_id}.json", copied_state / f"{task_id}.json")
+                shutil.copytree(live_logs / task_id, copied_logs / task_id)
+
+            first = build_completion_summary(root, plan)
+            second = build_completion_summary(root, plan)
+            first_bytes = json.dumps(first, ensure_ascii=False, indent=2, sort_keys=True).encode("utf-8")
+            second_bytes = json.dumps(second, ensure_ascii=False, indent=2, sort_keys=True).encode("utf-8")
+            markdown_bytes = _markdown(first).encode("utf-8")
+            self.assertEqual(first_bytes, second_bytes)
+
+            summary = json.loads(first_bytes.decode("utf-8"))
+            markdown = markdown_bytes.decode("utf-8")
+            tasks = {item["task_id"]: item for item in summary["tasks"]}
+            expected_resolvers = {
+                "TASK-0204-provider-errors-stage-resume": "TASK-0207-resume-stage-disambiguation",
+                "TASK-0209-dry-run-base-isolation": "TASK-0210-dry-run-base-isolation-v2",
+                "TASK-0208-completion-summary-fixes": "TASK-0211-completion-summary-finalization",
+                "TASK-0206-plan-completion-summary": "TASK-0208-completion-summary-fixes",
+            }
+            self.assertIn("TASK-0207-resume-stage-disambiguation", tasks)
+            self.assertIn("### TASK-0207-resume-stage-disambiguation ", markdown)
+            for task_id, resolver in expected_resolvers.items():
+                self.assertEqual(tasks[task_id]["resolved_by"], resolver)
+                self.assertEqual(tasks[task_id]["resolution_status"], "resolved_by_followup")
+                self.assertEqual(tasks[task_id]["current_unresolved"], [])
+
+            task_0201 = tasks["TASK-0201-existing-fixes-regression"]
+            self.assertEqual(task_0201["verdict"], "approved")
+            self.assertEqual(task_0201["current_unresolved"], [])
+            self.assertTrue(any(item["attempt"] == 1 for item in task_0201["historical_blocking_findings"]))
+            markdown_ids = set(re.findall(r"^### (TASK-[^ ]+)", markdown, re.MULTILINE))
+            self.assertEqual(set(tasks), markdown_ids)
 
 
 if __name__ == "__main__":

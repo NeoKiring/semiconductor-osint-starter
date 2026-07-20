@@ -70,7 +70,15 @@ def _finding_list(result: dict[str, Any] | None, key: str) -> list[Any]:
 def _review_summary(root: Path, plan_id: str, task_id: str, state: dict[str, Any]) -> tuple[Any, ...]:
     """Select the current review by commit, then by the highest attempt number."""
     records: list[dict[str, Any]] = []
-    for position, attempt in enumerate(enumerate_log_attempts(root / ".orchestrator" / "logs" / plan_id / task_id)):
+    attempts = enumerate_log_attempts(root / ".orchestrator" / "logs" / plan_id / task_id)
+    numbered = {attempt.number for attempt in attempts if attempt.number is not None}
+    recorded_total = state.get("attempts")
+    missing_numbers = (
+        [number for number in range(1, recorded_total + 1) if number not in numbered]
+        if isinstance(recorded_total, int) and recorded_total > 0
+        else []
+    )
+    for position, attempt in enumerate(attempts):
         review_path = attempt.stage("review").final
         if not review_path.is_file():
             continue
@@ -78,8 +86,18 @@ def _review_summary(root: Path, plan_id: str, task_id: str, state: dict[str, Any
         implementation = _read_object(attempt.stage("implementation").final)
         identifiers = tuple(sorted(set(_identifiers(review)) | set(_identifiers(implementation))))
         recorded_attempt = review.get("attempt") if review else None
-        label = attempt.number if attempt.number is not None else (recorded_attempt if isinstance(recorded_attempt, int) else 1)
-        records.append({"attempt": label, "rank": (attempt.number or 0, position), "identifiers": identifiers, "review": review, "malformed": review is None})
+        if attempt.number is not None:
+            label = attempt.number
+        elif isinstance(recorded_attempt, int) and recorded_attempt > 0:
+            label = recorded_attempt
+        elif len(missing_numbers) == 1:
+            # The harness historically kept the newest attempt flat while
+            # archiving prior attempts as attempt-NNN directories.  Infer the
+            # flat attempt only when the state counter leaves one unique gap.
+            label = missing_numbers[0]
+        else:
+            label = 1
+        records.append({"attempt": label, "rank": (label, position), "identifiers": identifiers, "review": review, "malformed": review is None})
     if not records:
         return None, False, [], []
     commit = state.get("implementation_commit")
@@ -294,19 +312,34 @@ def _resolution(root: Path, plan: PlanSpec, state: dict[str, Any], states: dict[
         return "resolution_incomplete", "follow-up resolution recorded but source task is not closed"
     if not isinstance(resolved_by, str) or not resolved_by:
         return "resolution_incomplete", "follow-up resolution has no resolved_by task"
-    resolver = states.get(resolved_by)
-    if resolver is None:
-        return "resolution_incomplete", f"resolving task {resolved_by} is absent from the plan summary"
-    if resolver.get("state") != "closed":
-        return "resolution_incomplete", f"resolving task {resolved_by} is not closed"
-    if verdicts.get(resolved_by) not in {"approved", "approved_with_non_blocking_findings"}:
-        return "resolution_incomplete", f"resolving task {resolved_by} has no approved-family verdict"
-    merge_commit = resolver.get("merge_commit")
-    if not isinstance(merge_commit, str) or not merge_commit:
-        return "resolution_incomplete", f"resolving task {resolved_by} has no merge_commit"
-    if not _merge_commit_reachable(root, plan, merge_commit):
-        return "resolution_incomplete", f"resolving task {resolved_by} merge_commit is not reachable from {plan.integration_branch}"
-    return "resolved_by_followup", None
+    current_id = resolved_by
+    visited: set[str] = set()
+    while True:
+        if current_id in visited:
+            return "resolution_incomplete", f"follow-up resolution chain contains a cycle at {current_id}"
+        visited.add(current_id)
+        resolver = states.get(current_id)
+        if resolver is None:
+            return "resolution_incomplete", f"resolving task {current_id} is absent from the plan summary"
+        if resolver.get("state") != "closed":
+            return "resolution_incomplete", f"resolving task {current_id} is not closed"
+        if verdicts.get(current_id) in {"approved", "approved_with_non_blocking_findings"}:
+            merge_commit = resolver.get("merge_commit")
+            if not isinstance(merge_commit, str) or not merge_commit:
+                return "resolution_incomplete", f"resolving task {current_id} has no merge_commit"
+            if not _merge_commit_reachable(root, plan, merge_commit):
+                return "resolution_incomplete", f"resolving task {current_id} merge_commit is not reachable from {plan.integration_branch}"
+            return "resolved_by_followup", None
+        resolver_reason = resolver.get("closure_reason")
+        next_id = resolver.get("resolved_by")
+        if not (
+            isinstance(resolver_reason, str)
+            and (resolver_reason == "resolved_by_followup" or resolver_reason.startswith("resolved_by_"))
+            and isinstance(next_id, str)
+            and next_id
+        ):
+            return "resolution_incomplete", f"resolving task {current_id} has no approved-family verdict or complete follow-up resolution"
+        current_id = next_id
 
 
 def build_completion_summary(root: Path, plan: PlanSpec) -> dict[str, Any]:
