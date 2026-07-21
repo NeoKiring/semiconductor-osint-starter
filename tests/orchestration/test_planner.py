@@ -49,6 +49,24 @@ def plan_spec(task_ids: tuple[str, ...]) -> PlanSpec:
 
 
 class PlannerTests(unittest.TestCase):
+    def test_harness_hardening_plan_has_audited_eleven_task_order(self) -> None:
+        plan = PlanSpec.load(ROOT / "orchestration/plans/PLAN-0002-harness-hardening.json")
+        expected = (
+            "TASK-0201-existing-fixes-regression",
+            "TASK-0202-attempt-logs-atomic-results",
+            "TASK-0203-task-resolution-state-schema",
+            "TASK-0204-provider-errors-stage-resume",
+            "TASK-0205-stale-process-recovery",
+            "TASK-0207-resume-stage-disambiguation",
+            "TASK-0209-dry-run-base-isolation",
+            "TASK-0210-dry-run-base-isolation-v2",
+            "TASK-0208-completion-summary-fixes",
+            "TASK-0211-completion-summary-finalization",
+            "TASK-0206-plan-completion-summary",
+        )
+        self.assertEqual(plan.task_ids, expected)
+        self.assertEqual(plan.integration_order, expected)
+
     def test_bootstrap_plan_is_valid(self) -> None:
         plan = PlanSpec.load(ROOT / "orchestration/plans/PLAN-0001-bootstrap.json")
         tasks = load_tasks(ROOT, plan)

@@ -11,6 +11,7 @@
     "TASK-0203-task-resolution-state-schema",
     "TASK-0204-provider-errors-stage-resume",
     "TASK-0205-stale-process-recovery",
+    "TASK-0207-resume-stage-disambiguation",
     "TASK-0209-dry-run-base-isolation",
     "TASK-0210-dry-run-base-isolation-v2",
     "TASK-0208-completion-summary-fixes",
@@ -23,10 +24,49 @@
     "TASK-0203-task-resolution-state-schema",
     "TASK-0204-provider-errors-stage-resume",
     "TASK-0205-stale-process-recovery",
+    "TASK-0207-resume-stage-disambiguation",
     "TASK-0209-dry-run-base-isolation",
     "TASK-0210-dry-run-base-isolation-v2",
     "TASK-0208-completion-summary-fixes",
     "TASK-0211-completion-summary-finalization",
     "TASK-0206-plan-completion-summary"
+  ],
+  "amendments": [
+    {
+      "amendment_id": "AMEND-0001-restore-omitted-task-0207",
+      "reason": "Post-completion audit found that an implemented, approved, and integrated task was omitted from both plan task enumerations.",
+      "omitted_task_id": "TASK-0207-resume-stage-disambiguation",
+      "discovery_date": "2026-07-20",
+      "evidence": {
+        "state": "closed",
+        "implementation_commit": "3cead29792fe06610f97edf822677f8040f7c542",
+        "merge_commit": "3ebdc43d0e189462247e932f623e9605ff84ea47",
+        "resolves_tasks": [
+          "TASK-0204-provider-errors-stage-resume"
+        ],
+        "git_first_parent": {
+          "ref": "ai/integration/plan-0002",
+          "previous_task_merge_commit": "6908dfe",
+          "task_merge_commit": "3ebdc43d0e189462247e932f623e9605ff84ea47",
+          "following_plan_extension_commit": "4b3beaf",
+          "verified_position": "immediately after TASK-0205-stale-process-recovery and before TASK-0209-dry-run-base-isolation"
+        }
+      },
+      "amendment_commit": "483fdc51bfa6f5effc3740a20c528a58fb35b91d"
+    },
+    {
+      "amendment_id": "AMEND-0002-authorize-task-0212-audit-task",
+      "reason": "TASK-0212 itself performed real, reviewed, merged work (this very reconciliation) but was deliberately kept out of plan.tasks/integration_order because it edits that listing (self-reference). Its own completeness check (Fix 2, added by this task) correctly detected its state file as unauthorized and failed closed on the first regeneration attempt, proving the check works. Recording it here restores enumeration completeness rather than silently excluding real, audited work.",
+      "omitted_task_id": "TASK-0212-plan-summary-audit-reconciliation",
+      "discovery_date": "2026-07-20",
+      "evidence": {
+        "state": "closed",
+        "implementation_commit": "0de8bbbf0420baf4f14edf0f3a92b942ad2306e9",
+        "merge_commit": "483fdc51bfa6f5effc3740a20c528a58fb35b91d",
+        "resolves_tasks": [],
+        "note": "Not part of the automatic remediation DAG; an explicit human-owner-approved post-completion audit task, executed via an independent orchestrator-led driver rather than ParallelScheduler.run."
+      },
+      "amendment_commit": "PENDING"
+    }
   ]
 }
